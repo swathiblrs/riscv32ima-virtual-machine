@@ -1,0 +1,103 @@
+#include "machine/machine.hpp"
+
+#include <stdexcept>
+
+namespace isa {
+
+namespace {
+
+// Return one half of a 64-bit architectural counter.
+std::uint32_t counter_half(const std::uint64_t value, const bool high) noexcept {
+    return static_cast<std::uint32_t>(high ? value >> 32U : value);
+}
+
+}  // namespace
+
+Hart::Hart(const std::uint32_t id) noexcept : hart_id_(id) {}
+
+std::uint32_t Hart::read_register(const std::size_t index) const {
+    if (index >= registers_.size()) {
+        throw std::out_of_range("register index is outside x0-x31");
+    }
+    return index == 0 ? 0U : registers_[index];
+}
+
+void Hart::write_register(const std::size_t index, const std::uint32_t value) {
+    if (index >= registers_.size()) {
+        throw std::out_of_range("register index is outside x0-x31");
+    }
+    if (index != 0) {
+        registers_[index] = value;
+    }
+}
+
+std::uint32_t Hart::program_counter() const noexcept { return pc_; }
+
+void Hart::set_program_counter(const std::uint32_t value) noexcept { pc_ = value; }
+
+std::uint32_t Hart::read_csr(const Csr csr) const {
+    switch (csr) {
+        case Csr::satp: return satp_;
+        case Csr::cycle: return counter_half(cycle_, false);
+        case Csr::time: return counter_half(time_, false);
+        case Csr::instret: return counter_half(instret_, false);
+        case Csr::cycleh: return counter_half(cycle_, true);
+        case Csr::timeh: return counter_half(time_, true);
+        case Csr::instreth: return counter_half(instret_, true);
+        case Csr::mhartid: return hart_id_;
+    }
+    throw std::invalid_argument("unknown CSR");
+}
+
+void Hart::write_csr(const Csr csr, const std::uint32_t value) {
+    if (csr != Csr::satp) {
+        throw std::invalid_argument("CSR is read-only");
+    }
+    satp_ = value;
+}
+
+void Hart::set_cycle(const std::uint64_t value) noexcept { cycle_ = value; }
+void Hart::set_time(const std::uint64_t value) noexcept { time_ = value; }
+void Hart::set_instret(const std::uint64_t value) noexcept { instret_ = value; }
+
+Machine::Machine(const std::size_t memory_size, const std::size_t hart_count)
+    : memory_size_(memory_size),
+      memory_(memory_size == 0 ? nullptr : new std::byte[memory_size]),
+      harts_() {
+    if (hart_count == 0) {
+        throw std::invalid_argument("machine must contain at least one HART");
+    }
+    harts_.reserve(hart_count);
+    for (std::size_t index = 0; index < hart_count; ++index) {
+        harts_.emplace_back(static_cast<std::uint32_t>(index));
+    }
+}
+
+std::size_t Machine::memory_size() const noexcept { return memory_size_; }
+
+std::span<std::byte> Machine::memory(const std::size_t address, const std::size_t size) {
+    if (address > memory_size_ || size > memory_size_ - address) {
+        throw std::out_of_range("memory access is outside physical RAM");
+    }
+    if (size == 0) {
+        return {};
+    }
+    return {memory_.get() + address, size};
+}
+
+std::span<const std::byte> Machine::memory(
+    const std::size_t address, const std::size_t size) const {
+    if (address > memory_size_ || size > memory_size_ - address) {
+        throw std::out_of_range("memory access is outside physical RAM");
+    }
+    if (size == 0) {
+        return {};
+    }
+    return {memory_.get() + address, size};
+}
+
+Hart& Machine::hart(const std::size_t index) { return harts_.at(index); }
+const Hart& Machine::hart(const std::size_t index) const { return harts_.at(index); }
+std::size_t Machine::hart_count() const noexcept { return harts_.size(); }
+
+}  // namespace isa

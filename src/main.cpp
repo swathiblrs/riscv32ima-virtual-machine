@@ -1,0 +1,20 @@
+#include "config/config.hpp"
+#include "machine/machine.hpp"
+
+#include <iostream>
+
+int main(const int argc, const char* const argv[]) {
+    try {
+        const isa::Config config = isa::parse_config(argc, argv);
+        isa::Machine machine(
+            static_cast<std::size_t>(config.memory_bytes), config.hart_count);
+        std::cout << "RV32IMA machine: " << machine.hart_count() << " HART(s), "
+                  << machine.memory_size() << " bytes RAM, input "
+                  << config.input_file.string() << '\n';
+        return 0;
+    } catch (const isa::ConfigError& error) {
+        std::cerr << "error: " << error.what() << '\n';
+        isa::print_usage(std::cerr, argc > 0 ? argv[0] : "isa");
+        return 1;
+    }
+}

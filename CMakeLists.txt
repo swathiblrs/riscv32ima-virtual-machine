@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(isa_project VERSION 0.1.0 LANGUAGES CXX)
+
+# The project roadmap specifies C++23.
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Enable useful compiler warnings.
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wshadow
+    )
+endif()
+
+# Main executable.
+add_executable(isa
+    src/main.cpp
+)
+
+add_library(isa_machine
+    src/config/config.cpp
+    src/machine/machine.cpp
+)
+
+target_include_directories(isa_machine PUBLIC include)
+
+# Threading support for the five pipeline-stage threads.
+find_package(Threads REQUIRED)
+
+target_link_libraries(isa PRIVATE isa_machine Threads::Threads)
+
+include(CTest)
+
+if (BUILD_TESTING)
+    add_executable(machine_tests tests/machine_tests.cpp)
+    target_link_libraries(machine_tests PRIVATE isa_machine)
+    add_test(NAME machine_tests COMMAND machine_tests)
+
+    add_executable(config_tests tests/config_tests.cpp)
+    target_link_libraries(config_tests PRIVATE isa_machine)
+    add_test(NAME config_tests COMMAND config_tests)
+endif()
