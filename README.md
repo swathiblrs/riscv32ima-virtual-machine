@@ -21,12 +21,17 @@ The current implementation provides:
 - configurable physical RAM and multiple HART objects;
 - 32 fixed-width integer registers per HART with enforced `x0` behavior;
 - per-HART program counter and required CSR storage;
-- branch-free 32-bit sign extension; and
-- focused configuration and machine tests.
+- branch-free 32-bit sign extension;
+- HART running, stopped, access-fault, page-fault, and illegal-instruction states;
+- SATP hardwiring when the MMU is disabled;
+- a per-HART branch predictor with the required two-bit shift history;
+- SV32 two-level page-table walking, permission checks, and TLB invalidation;
+- double-buffered pipeline registers; and
+- a five-thread, barrier-synchronized, two-phase pipeline clock.
 
-Caches, branch prediction, SV32 address translation, the TLB, pipeline stages,
-two-phase synchronization, and complete HART fault/parking behavior remain to
-be implemented.
+The cache hierarchy and MESI coherency are represented by configuration but are
+not yet connected to the memory path. Part II ELF loading is also intentionally
+outside this submission milestone.
 
 ## Requirements
 

@@ -1,0 +1,30 @@
+#include "machine/mmu.hpp"
+#include <cassert>
+#include <cstring>
+
+int main() {
+    isa::Machine machine(16384, 1);
+    isa::Hart& hart = machine.hart(0);
+    isa::Mmu bare(machine, hart, 8, isa::EvictionPolicy::lru, true);
+    assert(bare.translate(0x1234, isa::AccessType::load) == 0x1234);
+
+    isa::Machine disabled_machine(64, 1, false);
+    disabled_machine.hart(0).write_csr(isa::Csr::satp, 0xFFFFFFFFU);
+    assert(disabled_machine.hart(0).read_csr(isa::Csr::satp) == 0);
+
+    // Root table at 0x1000; a level-one 4 MiB leaf maps virtual zero to physical zero.
+    std::uint32_t leaf = 0x0FU;
+    std::memcpy(machine.memory(0x1000, 4).data(), &leaf, 4);
+    hart.write_csr(isa::Csr::satp, 0x80000001U);
+    isa::Mmu translated(machine, hart, 8, isa::EvictionPolicy::lru, true);
+    assert(translated.translate(0x234, isa::AccessType::load) == 0x234);
+    translated.sfence_vma();
+
+    leaf = 0;
+    std::memcpy(machine.memory(0x1000, 4).data(), &leaf, 4);
+    bool faulted = false;
+    try { static_cast<void>(translated.translate(0x234, isa::AccessType::load)); }
+    catch (...) { faulted = true; }
+    assert(faulted);
+    assert(hart.status() == isa::HartStatus::load_page_fault);
+}

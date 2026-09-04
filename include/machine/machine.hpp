@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <shared_mutex>
 #include <span>
 #include <vector>
 
@@ -21,6 +22,16 @@ enum class Csr : std::uint16_t {
     mhartid = 0xF14,
 };
 
+enum class HartStatus : std::uint8_t {
+    running,
+    stopped,
+    access_fault,
+    instruction_page_fault,
+    load_page_fault,
+    store_page_fault,
+    illegal_instruction,
+};
+
 // Sign-extend the bits from sign_bit down to bit zero into a 32-bit value.
 [[nodiscard]] constexpr std::uint32_t sign_extend(
     const std::uint32_t value, const unsigned sign_bit) noexcept {
@@ -30,7 +41,7 @@ enum class Csr : std::uint16_t {
 
 class Hart {
 public:
-    explicit Hart(std::uint32_t id) noexcept;
+    explicit Hart(std::uint32_t id, bool mmu_enabled = true) noexcept;
 
     [[nodiscard]] std::uint32_t read_register(std::size_t index) const;
     void write_register(std::size_t index, std::uint32_t value);
@@ -44,6 +55,11 @@ public:
     void set_cycle(std::uint64_t value) noexcept;
     void set_time(std::uint64_t value) noexcept;
     void set_instret(std::uint64_t value) noexcept;
+    void tick_cycle() noexcept;
+    void retire_instruction() noexcept;
+    [[nodiscard]] HartStatus status() const noexcept;
+    void park(HartStatus reason) noexcept;
+    void restart(std::uint32_t pc) noexcept;
 
 private:
     std::array<std::uint32_t, 32> registers_{};
@@ -53,11 +69,13 @@ private:
     std::uint64_t cycle_{};
     std::uint64_t time_{};
     std::uint64_t instret_{};
+    bool mmu_enabled_{true};
+    HartStatus status_{HartStatus::running};
 };
 
 class Machine {
 public:
-    Machine(std::size_t memory_size, std::size_t hart_count);
+    Machine(std::size_t memory_size, std::size_t hart_count, bool mmu_enabled = true);
 
     [[nodiscard]] std::size_t memory_size() const noexcept;
     [[nodiscard]] std::span<std::byte> memory(std::size_t address, std::size_t size);
@@ -72,6 +90,7 @@ private:
     std::size_t memory_size_{};
     std::unique_ptr<std::byte[]> memory_;
     std::vector<Hart> harts_;
+    mutable std::shared_mutex memory_mutex_;
 };
 
 }  // namespace isa

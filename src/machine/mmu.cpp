@@ -1,0 +1,95 @@
+// Swathi BS, 2026-09-03
+// Performs the two-level SV32 walk and parks a HART on translation failure.
+#include "machine/mmu.hpp"
+#include <algorithm>
+#include <cstring>
+#include <stdexcept>
+
+namespace isa {
+namespace {
+bool permitted(const std::uint8_t flags, const AccessType access) {
+    const std::uint8_t bit = access == AccessType::fetch ? 3U : access == AccessType::load ? 1U : 2U;
+    return (flags & static_cast<std::uint8_t>(1U << bit)) != 0;
+}
+}
+
+Tlb::Tlb(const std::size_t slots, const EvictionPolicy policy)
+    : entries_(slots), policy_(policy) {}
+
+std::optional<std::uint64_t> Tlb::lookup(const std::uint32_t address, const AccessType access) {
+    ++clock_;
+    for (Entry& entry : entries_) {
+        const unsigned offset_bits = entry.level == 1 ? 22U : 12U;
+        if (entry.valid && entry.virtual_page == (address >> offset_bits) &&
+            permitted(entry.permissions, access)) {
+            entry.age = clock_; ++entry.hits;
+            const std::uint64_t mask = (UINT64_C(1) << offset_bits) - 1U;
+            return (entry.physical_page << offset_bits) | (address & mask);
+        }
+    }
+    return std::nullopt;
+}
+
+void Tlb::insert(const std::uint32_t va, const std::uint64_t ppn,
+                 const std::uint8_t level, const std::uint8_t permissions) {
+    if (entries_.empty()) return;
+    auto victim = std::find_if(entries_.begin(), entries_.end(), [](const Entry& e) { return !e.valid; });
+    if (victim == entries_.end()) {
+        victim = std::min_element(entries_.begin(), entries_.end(), [this](const Entry& a, const Entry& b) {
+            return policy_ == EvictionPolicy::lfu ? a.hits < b.hits : a.age < b.age;
+        });
+    }
+    const unsigned bits = level == 1 ? 22U : 12U;
+    *victim = {va >> bits, ppn, ++clock_, 0, level, permissions, true};
+}
+
+void Tlb::sfence(const std::optional<std::uint32_t> address) {
+    for (Entry& entry : entries_) {
+        if (!address || entry.virtual_page == (*address >> (entry.level == 1 ? 22U : 12U))) entry.valid = false;
+    }
+}
+
+Mmu::Mmu(Machine& machine, Hart& hart, const std::size_t slots,
+         const EvictionPolicy policy, const bool enabled)
+    : machine_(machine), hart_(hart), tlb_(slots, policy), enabled_(enabled) {}
+
+[[noreturn]] void Mmu::fault(const AccessType access, const char* message) {
+    hart_.park(access == AccessType::fetch ? HartStatus::instruction_page_fault
+               : access == AccessType::load ? HartStatus::load_page_fault
+                                            : HartStatus::store_page_fault);
+    throw std::runtime_error(message);
+}
+
+std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType access) {
+    const std::uint32_t satp = hart_.read_csr(Csr::satp);
+    if (!enabled_ || (satp >> 31U) == 0) return address;
+    if (const auto hit = tlb_.lookup(address, access)) return *hit;
+
+    std::uint64_t table = static_cast<std::uint64_t>(satp & 0x003FFFFFU) << 12U;
+    for (int level = 1; level >= 0; --level) {
+        const unsigned shift = level == 1 ? 22U : 12U;
+        const std::uint32_t vpn = (address >> shift) & 0x3FFU;
+        const std::uint64_t pte_address = table + static_cast<std::uint64_t>(vpn) * 4U;
+        if (pte_address > machine_.memory_size() || machine_.memory_size() - pte_address < 4U)
+            fault(access, "page-table access is outside RAM");
+        std::uint32_t pte{};
+        const auto bytes = machine_.memory(static_cast<std::size_t>(pte_address), 4);
+        std::memcpy(&pte, bytes.data(), 4);
+        const std::uint8_t flags = static_cast<std::uint8_t>(pte & 0xFFU);
+        if ((flags & 1U) == 0) fault(access, "invalid page-table entry");
+        if ((flags & 0x0EU) != 0) {
+            if (!permitted(flags, access)) fault(access, "page permission denied");
+            const std::uint64_t ppn = level == 1 ? (pte >> 20U) : (pte >> 10U);
+            tlb_.insert(address, ppn, static_cast<std::uint8_t>(level), flags);
+            const unsigned bits = level == 1 ? 22U : 12U;
+            return (ppn << bits) | (address & ((UINT64_C(1) << bits) - 1U));
+        }
+        table = static_cast<std::uint64_t>(pte >> 10U) << 12U;
+    }
+    fault(access, "SV32 walk reached level zero without a leaf");
+}
+
+void Mmu::sfence_vma(const std::optional<std::uint32_t> address) {
+    if (enabled_) tlb_.sfence(address);
+}
+}  // namespace isa

@@ -13,7 +13,8 @@ std::uint32_t counter_half(const std::uint64_t value, const bool high) noexcept 
 
 }  // namespace
 
-Hart::Hart(const std::uint32_t id) noexcept : hart_id_(id) {}
+Hart::Hart(const std::uint32_t id, const bool mmu_enabled) noexcept
+    : hart_id_(id), mmu_enabled_(mmu_enabled) {}
 
 std::uint32_t Hart::read_register(const std::size_t index) const {
     if (index >= registers_.size()) {
@@ -50,17 +51,29 @@ std::uint32_t Hart::read_csr(const Csr csr) const {
 }
 
 void Hart::write_csr(const Csr csr, const std::uint32_t value) {
-    if (csr != Csr::satp) {
-        throw std::invalid_argument("CSR is read-only");
+    if (csr == Csr::satp) {
+        satp_ = mmu_enabled_ ? value : 0U;
+        return;
     }
-    satp_ = value;
+    if (csr == Csr::mhartid) {
+        hart_id_ = value;
+        return;
+    }
+    park(HartStatus::illegal_instruction);
+    throw std::invalid_argument("CSR is read-only");
 }
 
 void Hart::set_cycle(const std::uint64_t value) noexcept { cycle_ = value; }
 void Hart::set_time(const std::uint64_t value) noexcept { time_ = value; }
 void Hart::set_instret(const std::uint64_t value) noexcept { instret_ = value; }
+void Hart::tick_cycle() noexcept { if (status_ == HartStatus::running) ++cycle_; }
+void Hart::retire_instruction() noexcept { if (status_ == HartStatus::running) ++instret_; }
+HartStatus Hart::status() const noexcept { return status_; }
+void Hart::park(const HartStatus reason) noexcept { status_ = reason; }
+void Hart::restart(const std::uint32_t pc) noexcept { pc_ = pc; status_ = HartStatus::running; }
 
-Machine::Machine(const std::size_t memory_size, const std::size_t hart_count)
+Machine::Machine(const std::size_t memory_size, const std::size_t hart_count,
+                 const bool mmu_enabled)
     : memory_size_(memory_size),
       memory_(memory_size == 0 ? nullptr : new std::byte[memory_size]),
       harts_() {
@@ -69,7 +82,7 @@ Machine::Machine(const std::size_t memory_size, const std::size_t hart_count)
     }
     harts_.reserve(hart_count);
     for (std::size_t index = 0; index < hart_count; ++index) {
-        harts_.emplace_back(static_cast<std::uint32_t>(index));
+        harts_.emplace_back(static_cast<std::uint32_t>(index), mmu_enabled);
     }
 }
 

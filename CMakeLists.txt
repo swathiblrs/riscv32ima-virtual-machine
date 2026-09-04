@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(isa_project VERSION 0.1.0 LANGUAGES CXX)
 
-# The project roadmap specifies C++23.
+# The assignment permits C++ through the 2023 standard.
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -25,7 +25,10 @@ add_executable(isa
 
 add_library(isa_machine
     src/config/config.cpp
+    src/machine/branch_predictor.cpp
     src/machine/machine.cpp
+    src/machine/mmu.cpp
+    src/pipeline/pipeline.cpp
 )
 
 target_include_directories(isa_machine PUBLIC include)
@@ -45,4 +48,12 @@ if (BUILD_TESTING)
     add_executable(config_tests tests/config_tests.cpp)
     target_link_libraries(config_tests PRIVATE isa_machine)
     add_test(NAME config_tests COMMAND config_tests)
+
+    add_executable(pipeline_tests tests/pipeline_tests.cpp)
+    target_link_libraries(pipeline_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME pipeline_tests COMMAND pipeline_tests)
+
+    add_executable(mmu_tests tests/mmu_tests.cpp)
+    target_link_libraries(mmu_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME mmu_tests COMMAND mmu_tests)
 endif()
