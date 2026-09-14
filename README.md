@@ -48,7 +48,36 @@ Part II ELF loading is intentionally outside this submission milestone.
 The project uses only the C++ standard library and has no external runtime
 dependencies.
 
-## Build
+On macOS, verify the tools are available:
+
+```sh
+clang++ --version
+cmake --version
+```
+
+If CMake is missing and Homebrew is installed, install it with:
+
+```sh
+brew install cmake
+```
+
+## Quick start
+
+Clone the repository and enter its directory:
+
+```sh
+git clone https://github.com/swathiblrs/riscv32ima-virtual-machine.git
+cd riscv32ima-virtual-machine
+```
+
+If the repository is already on the computer, open Terminal and enter the
+existing project directory instead:
+
+```sh
+cd "/Users/swathibs/Desktop/projects/Computer Organisation Project"
+```
+
+### 1. Build
 
 Configure and compile from the repository root:
 
@@ -60,13 +89,75 @@ cmake --build build
 The resulting executable is `build/isa` for a single-configuration generator.
 Multi-configuration generators may place it in a configuration subdirectory.
 
-## Run
+### 2. Run the tests
+
+Run every registered test and print details if a test fails:
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+A successful run should end with output similar to:
+
+```text
+100% tests passed, 0 tests failed out of 5
+```
+
+### 3. Run the program
 
 An input ELF path is required:
 
 ```sh
 ./build/isa -i program.elf
 ```
+
+Expected Part I output is similar to:
+
+```text
+RV32IMA machine: 4 HART(s), 1048576 bytes RAM, input program.elf
+```
+
+Part I validates and records the input path but does not open the ELF yet, so
+`program.elf` may be a placeholder until the Part II loader is implemented.
+
+Run with custom machine settings:
+
+```sh
+./build/isa -i program.elf -harts 2 -mem 512K -hz 1000 -mmu off
+```
+
+Expected output:
+
+```text
+RV32IMA machine: 2 HART(s), 524288 bytes RAM, input program.elf
+```
+
+### Direct Clang fallback
+
+If CMake cannot be installed, build the executable directly with Apple Clang:
+
+```sh
+clang++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+  -Werror -pthread -Iinclude \
+  src/config/config.cpp \
+  src/machine/branch_predictor.cpp \
+  src/machine/cache.cpp \
+  src/machine/machine.cpp \
+  src/machine/mmu.cpp \
+  src/pipeline/pipeline.cpp \
+  src/main.cpp \
+  -o isa
+```
+
+Then run it from the repository root:
+
+```sh
+./isa -i program.elf
+```
+
+The CMake workflow is preferred because it also builds and registers all tests.
+
+## Configuration
 
 Configuration may come from built-in defaults, an optional file, and command
 line switches. The precedence is:
@@ -135,9 +226,9 @@ tlb 32
 The `f`, `i`, and `o` keys are forbidden in configuration files. Input, output,
 and configuration-file paths must be supplied on the command line.
 
-## Test
+## Testing coverage
 
-After building, run all registered tests:
+To repeat the complete test suite at any time:
 
 ```sh
 ctest --test-dir build --output-on-failure
