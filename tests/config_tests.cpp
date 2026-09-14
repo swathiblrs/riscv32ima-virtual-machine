@@ -75,4 +75,7 @@ int main() {
     expect_error([] { static_cast<void>(parse({"isa", "-i", "x", "-bpD", "4"})); });
     expect_error([] { static_cast<void>(parse({"isa", "-i", "x", "-unknown", "1"})); });
     expect_error([] { static_cast<void>(parse({"isa", "-i"})); });
+    expect_error([] { static_cast<void>(parse({"isa", "-i", "x", "-mem", "0"})); });
+    expect_error([] { static_cast<void>(parse({"isa", "-i", "x", "-hz", "0"})); });
+    expect_error([] { static_cast<void>(parse({"isa", "-i", "x", "-cS1", "0"})); });
 }

@@ -176,13 +176,15 @@ std::vector<std::byte> MemorySystem::read(const std::size_t hart,
 // A writer invalidates other private copies and every matching LR reservation.
 void MemorySystem::invalidate_others(const std::size_t owner,
                                      const std::uint64_t address) {
-    if (config_.coherency == Coherency::none) return;  // Explicitly disable coherence traffic.
-    for (std::size_t hart = 0; hart < l1_.size(); ++hart) {
-        if (hart != owner) {
-            l1_[hart].invalidate(address);
-            l2_[hart].invalidate(address);
+    if (config_.coherency != Coherency::none) {  // Only cache traffic is optional.
+        for (std::size_t hart = 0; hart < l1_.size(); ++hart) {
+            if (hart != owner) {
+                l1_[hart].invalidate(address);
+                l2_[hart].invalidate(address);
+            }
         }
     }
+    // LR/SC correctness is architectural and cannot be disabled with coherency.
     for (auto& reservation : reservations_) {
         if (reservation && *reservation == address) reservation.reset();
     }
@@ -233,9 +235,22 @@ bool MemorySystem::store_conditional(const std::size_t hart,
 std::uint32_t MemorySystem::atomic(
     const std::size_t hart, const std::uint32_t address,
     const std::function<std::uint32_t(std::uint32_t)>& operation) {
-    const std::uint32_t previous = load_reserved(hart, address);
-    if (!store_conditional(hart, address, operation(previous))) {
-        throw std::runtime_error("atomic reservation lost");
+    std::lock_guard lock(mutex_);  // Hold one lock across the complete AMO transaction.
+    const std::uint64_t translated = physical(hart, address, AccessType::store);
+    check(hart, translated, sizeof(std::uint32_t));
+    std::uint32_t previous{};
+    std::memcpy(&previous,
+                machine_.memory(static_cast<std::size_t>(translated), sizeof(previous)).data(),
+                sizeof(previous));
+    const std::uint32_t replacement = operation(previous);
+    const auto bytes = std::as_bytes(std::span{&replacement, 1});
+    for (std::size_t offset = 0; offset < bytes.size(); ++offset) {
+        const std::uint64_t current = translated + offset;
+        machine_.memory(static_cast<std::size_t>(current), 1).front() = bytes[offset];
+        if (config_.cache_levels > 0) l1_[hart].write(current, bytes[offset], MesiState::modified);
+        if (config_.cache_levels > 1) l2_[hart].write(current, bytes[offset], MesiState::modified);
+        if (config_.cache_levels > 2) l3_.write(current, bytes[offset], MesiState::modified);
+        invalidate_others(hart, current);
     }
     return previous;
 }

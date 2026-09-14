@@ -84,13 +84,18 @@ std::size_t cache_index(const std::string_view key) {
 void apply_entry(Config& config, const std::string_view key, const std::string_view value) {
     if (key == "m") config.rv32m = parse_toggle(value, key);  // Keys omit the command-line dash.
     else if (key == "a") config.rv32a = parse_toggle(value, key);
-    else if (key == "mem") config.memory_bytes = parse_scaled(value, 1024, key);
+    else if (key == "mem") {
+        config.memory_bytes = parse_scaled(value, 1024, key);
+        if (config.memory_bytes == 0) throw ConfigError("mem must be greater than zero");
+    }
     else if (key == "harts") {
         const auto count = parse_unsigned(value, key);
         if (count < 1 || count > 16) throw ConfigError("harts must be in the range 1..16");
         config.hart_count = static_cast<std::uint8_t>(count);
-    } else if (key == "hz") config.frequency_hz = parse_scaled(value, 1000, key);
-    else if (key == "cL") {
+    } else if (key == "hz") {
+        config.frequency_hz = parse_scaled(value, 1000, key);
+        if (config.frequency_hz == 0) throw ConfigError("hz must be greater than zero");
+    } else if (key == "cL") {
         const auto levels = parse_unsigned(value, key);
         if (levels > 3) throw ConfigError("cL must be in the range 0..3");
         config.cache_levels = static_cast<std::uint8_t>(levels);
@@ -99,6 +104,8 @@ void apply_entry(Config& config, const std::string_view key, const std::string_v
         cache.kind = parse_cache_kind(value, cache.ways_exponent, key);
     } else if (key == "cS1" || key == "cS2" || key == "cS3") {
         config.caches[cache_index(key)].size_bytes = parse_scaled(value, 1024, key);
+        if (config.caches[cache_index(key)].size_bytes == 0)
+            throw ConfigError("cache size must be greater than zero");
     } else if (key == "cB1" || key == "cB2" || key == "cB3") {
         const auto exponent = parse_unsigned(value, key);
         if (exponent > 63) throw ConfigError("cache block exponent must be 0..63");
