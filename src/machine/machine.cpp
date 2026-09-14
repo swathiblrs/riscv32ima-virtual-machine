@@ -1,5 +1,8 @@
+// Swathi BS, 2026-09-14
+// Implements Part I physical machine and per-HART architectural state.
 #include "machine/machine.hpp"
 
+#include <chrono>
 #include <stdexcept>
 
 namespace isa {
@@ -40,10 +43,18 @@ std::uint32_t Hart::read_csr(const Csr csr) const {
     switch (csr) {
         case Csr::satp: return satp_;
         case Csr::cycle: return counter_half(cycle_, false);
-        case Csr::time: return counter_half(time_, false);
+        case Csr::time: {
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+            return counter_half(static_cast<std::uint64_t>(seconds), false);
+        }
         case Csr::instret: return counter_half(instret_, false);
         case Csr::cycleh: return counter_half(cycle_, true);
-        case Csr::timeh: return counter_half(time_, true);
+        case Csr::timeh: {
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+            return counter_half(static_cast<std::uint64_t>(seconds), true);
+        }
         case Csr::instreth: return counter_half(instret_, true);
         case Csr::mhartid: return hart_id_;
     }

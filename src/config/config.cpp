@@ -1,3 +1,5 @@
+// Swathi BS, 2026-09-14
+// Parses defaults, configuration files, and command-line overrides.
 #include "config/config.hpp"
 
 #include <charconv>

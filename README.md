@@ -26,12 +26,14 @@ The current implementation provides:
 - SATP hardwiring when the MMU is disabled;
 - a per-HART branch predictor with the required two-bit shift history;
 - SV32 two-level page-table walking, permission checks, and TLB invalidation;
-- double-buffered pipeline registers; and
-- a five-thread, barrier-synchronized, two-phase pipeline clock.
+- double-buffered pipeline registers;
+- a five-thread, barrier-synchronized, frequency-paced pipeline clock;
+- configurable per-HART L1/L2 caches and a shared L3 cache;
+- cache placement, replacement, write policies, and MESI invalidation;
+- an MMU/TLB-to-cache-to-RAM memory seam; and
+- LR/SC reservations and locked atomic read-modify-write operations.
 
-The cache hierarchy and MESI coherency are represented by configuration but are
-not yet connected to the memory path. Part II ELF loading is also intentionally
-outside this submission milestone.
+Part II ELF loading is intentionally outside this submission milestone.
 
 ## Requirements
 

@@ -38,9 +38,11 @@ public:
 
 class PipelineClock {
 public:
-    explicit PipelineClock(std::array<PipelineStage*, 5> stages);
+    explicit PipelineClock(std::array<PipelineStage*, 5> stages,
+                           std::uint64_t frequency_hz = 0);
     void run(std::size_t cycles);
 private:
     std::array<PipelineStage*, 5> stages_;
+    std::uint64_t frequency_hz_{};
 };
 }  // namespace isa

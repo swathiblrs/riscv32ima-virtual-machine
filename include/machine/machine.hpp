@@ -1,3 +1,5 @@
+// Swathi BS, 2026-09-14
+// Declares physical RAM plus per-HART registers, counters, CSRs, and status.
 #pragma once
 
 #include <array>

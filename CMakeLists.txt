@@ -26,6 +26,7 @@ add_executable(isa
 add_library(isa_machine
     src/config/config.cpp
     src/machine/branch_predictor.cpp
+    src/machine/cache.cpp
     src/machine/machine.cpp
     src/machine/mmu.cpp
     src/pipeline/pipeline.cpp
@@ -56,4 +57,8 @@ if (BUILD_TESTING)
     add_executable(mmu_tests tests/mmu_tests.cpp)
     target_link_libraries(mmu_tests PRIVATE isa_machine Threads::Threads)
     add_test(NAME mmu_tests COMMAND mmu_tests)
+
+    add_executable(cache_tests tests/cache_tests.cpp)
+    target_link_libraries(cache_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME cache_tests COMMAND cache_tests)
 endif()

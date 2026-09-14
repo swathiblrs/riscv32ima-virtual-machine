@@ -1,3 +1,5 @@
+// Swathi BS, 2026-09-14
+// Validates Part I configuration and constructs the requested virtual machine.
 #include "config/config.hpp"
 #include "machine/machine.hpp"
 
