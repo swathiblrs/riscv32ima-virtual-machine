@@ -1,11 +1,14 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Declares physical RAM plus per-HART registers, counters, CSRs, and status.
 #pragma once
+
+#include "machine/branch_predictor.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <span>
 #include <vector>
@@ -44,7 +47,9 @@ enum class HartStatus : std::uint8_t {
 class Hart {
 public:
     // Initialize one HART with its hardware ID and MMU wiring policy.
-    explicit Hart(std::uint32_t id, bool mmu_enabled = true) noexcept;
+    explicit Hart(std::uint32_t id, bool mmu_enabled = true,
+                  std::size_t predictor_rows = 64,
+                  std::uint8_t default_prediction = 0);
 
     // Read x0 as zero and validate the architectural register index.
     [[nodiscard]] std::uint32_t read_register(std::size_t index) const;
@@ -71,9 +76,12 @@ public:
     [[nodiscard]] HartStatus status() const noexcept;
     void park(HartStatus reason) noexcept;
     void restart(std::uint32_t pc) noexcept;
+    // Give fetch one predictor owned exclusively by this HART.
+    [[nodiscard]] BranchPredictor& branch_predictor() noexcept;
+    [[nodiscard]] const BranchPredictor& branch_predictor() const noexcept;
 
 private:
-    std::array<std::uint32_t, 32> registers_{};
+    std::array<std::optional<std::uint32_t>, 32> registers_{};
     std::uint32_t pc_{};
     std::uint32_t hart_id_{};
     std::uint32_t satp_{};
@@ -82,12 +90,15 @@ private:
     std::uint64_t instret_{};
     bool mmu_enabled_{true};
     HartStatus status_{HartStatus::running};
+    BranchPredictor branch_predictor_;
 };
 
 class Machine {
 public:
     // Allocate uninitialized RAM and the configured number of HARTs.
-    Machine(std::size_t memory_size, std::size_t hart_count, bool mmu_enabled = true);
+    Machine(std::size_t memory_size, std::size_t hart_count, bool mmu_enabled = true,
+            std::size_t predictor_rows = 64,
+            std::uint8_t default_prediction = 0);
 
     // Report the physical allocation size in bytes.
     [[nodiscard]] std::size_t memory_size() const noexcept;

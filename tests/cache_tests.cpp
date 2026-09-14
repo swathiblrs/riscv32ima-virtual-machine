@@ -1,3 +1,5 @@
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
+// Verifies cached visibility, atomic reservations, and physical access faults.
 #include "machine/cache.hpp"
 #include <array>
 #include <cassert>

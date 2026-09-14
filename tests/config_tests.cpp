@@ -1,3 +1,5 @@
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
+// Verifies Part I defaults, validation, file syntax, and precedence.
 #include "config/config.hpp"
 
 #include <cassert>

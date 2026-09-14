@@ -1,3 +1,5 @@
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
+// Verifies BARE/SV32 translation, SATP, TLB fences, and page faults.
 #include "machine/mmu.hpp"
 #include <cassert>
 #include <cstring>
@@ -18,7 +20,10 @@ int main() {
     hart.write_csr(isa::Csr::satp, 0x80000001U);
     isa::Mmu translated(machine, hart, 8, isa::EvictionPolicy::lru, true);
     assert(translated.translate(0x234, isa::AccessType::load) == 0x234);
-    translated.sfence_vma();
+    translated.sfence_vma(0x234, 0);  // Address + ASID form.
+    translated.sfence_vma(0x234, std::nullopt);  // Address-only form.
+    translated.sfence_vma(std::nullopt, 0);  // ASID-only form.
+    translated.sfence_vma();  // Global form.
 
     leaf = 0;
     std::memcpy(machine.memory(0x1000, 4).data(), &leaf, 4);

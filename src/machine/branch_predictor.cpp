@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-03
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Implements branch prediction without changing architectural machine state.
 #include "machine/branch_predictor.hpp"
 #include <stdexcept>

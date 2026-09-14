@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-03
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Runs one thread per pipeline stage and synchronizes twice per clock cycle.
 #include "pipeline/pipeline.hpp"
 #include <chrono>
@@ -12,6 +12,24 @@ PipelineClock::PipelineClock(std::array<PipelineStage*, 5> stages,
     : stages_(stages), frequency_hz_(frequency_hz) {
     for (const auto* stage : stages_) if (stage == nullptr) throw std::invalid_argument("null stage");
 }
+
+FetchFoundationStage::FetchFoundationStage(
+    Hart& hart, PipelineRegister<PipelineInstruction>& output,
+    std::function<std::uint32_t(std::uint32_t)> fetch)
+    : hart_(hart), output_(output), fetch_(std::move(fetch)) {}
+
+void FetchFoundationStage::rising_edge() {
+    next_ = {};
+    if (hart_.status() == HartStatus::running) {
+        next_.inst = fetch_(hart_.program_counter());  // Later Part III fetches through MemorySystem.
+        hart_.retire_instruction();
+    } else {
+        next_.inst = 0x00000013U;  // ADDI x0,x0,0 generates no bus traffic or side effects.
+    }
+    output_.write_next(next_);
+}
+
+void FetchFoundationStage::falling_edge() { output_.latch(); }
 
 void PipelineClock::run(const std::size_t cycles) {
     std::barrier phase_barrier(static_cast<std::ptrdiff_t>(stages_.size()));  // Five-stage rendezvous.

@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Configurable cache hierarchy, MESI metadata, and atomic reservation support.
 #pragma once
 #include "config/config.hpp"
@@ -27,6 +27,8 @@ public:
     void write(std::uint64_t address, std::byte value, MesiState state);
     // Mark a resident line invalid after another HART obtains ownership.
     void invalidate(std::uint64_t address);
+    // Change MESI state for a resident line during a coherence transaction.
+    void set_state(std::uint64_t address, MesiState state);
     // Query the state of a matching line, or Invalid on a miss.
     [[nodiscard]] MesiState state(std::uint64_t address) const;
 private:

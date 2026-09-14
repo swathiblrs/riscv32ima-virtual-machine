@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Implements cache placement/replacement and the synchronized memory-access seam.
 #include "machine/cache.hpp"
 
@@ -46,8 +46,9 @@ const Cache::Line* Cache::find(const std::uint64_t address) const {
 std::optional<std::byte> Cache::read(const std::uint64_t address) {
     Line* line = find(address);
     if (line == nullptr) return std::nullopt;
-    line->age = ++clock_;  // Timestamp supports age-based replacement.
-    ++line->hits;          // Count supports LFU replacement.
+    ++clock_;
+    if (config_.eviction_policy == EvictionPolicy::lru) line->age = clock_;  // FIFO keeps insertion age.
+    if (config_.eviction_policy == EvictionPolicy::lfu) ++line->hits;        // LFU counts accesses.
     return line->data[static_cast<std::size_t>(address % block_size_)];
 }
 
@@ -92,6 +93,9 @@ void Cache::write(const std::uint64_t address, const std::byte value,
 // Coherency invalidates matching private copies without exposing line storage.
 void Cache::invalidate(const std::uint64_t address) {
     if (Line* line = find(address)) line->state = MesiState::invalid;
+}
+void Cache::set_state(const std::uint64_t address, const MesiState state) {
+    if (Line* line = find(address)) line->state = state;
 }
 MesiState Cache::state(const std::uint64_t address) const {
     if (const Line* line = find(address)) return line->state;
@@ -150,8 +154,19 @@ std::vector<std::byte> MemorySystem::read(const std::size_t hart,
             const std::size_t count = std::min<std::size_t>(block_size, machine_.memory_size() - start);
             Cache& cache = level == 0 ? l1_[hart] : level == 1 ? l2_[hart] : l3_;
             if (cache.state(current) == MesiState::invalid) {
+                bool shared = false;
+                if (level < 2 && config_.coherency != Coherency::none) {
+                    for (std::size_t other = 0; other < l1_.size(); ++other) {
+                        if (other == hart) continue;
+                        Cache& peer = level == 0 ? l1_[other] : l2_[other];
+                        if (peer.state(current) != MesiState::invalid) {
+                            peer.set_state(current, MesiState::shared);  // Downgrade the prior owner.
+                            shared = true;
+                        }
+                    }
+                }
                 cache.fill(current, machine_.memory(static_cast<std::size_t>(start), count),
-                           MesiState::exclusive);
+                           shared ? MesiState::shared : MesiState::exclusive);
             }
         }
     }
@@ -161,6 +176,7 @@ std::vector<std::byte> MemorySystem::read(const std::size_t hart,
 // A writer invalidates other private copies and every matching LR reservation.
 void MemorySystem::invalidate_others(const std::size_t owner,
                                      const std::uint64_t address) {
+    if (config_.coherency == Coherency::none) return;  // Explicitly disable coherence traffic.
     for (std::size_t hart = 0; hart < l1_.size(); ++hart) {
         if (hart != owner) {
             l1_[hart].invalidate(address);

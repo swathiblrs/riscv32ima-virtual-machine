@@ -1,6 +1,8 @@
 # Part I rubric self-assessment
 
-Student: Swathi BS
+Student: Swathi Bangalore Satish
+
+NetID: sbangal1
 
 Date: September 14, 2026
 
@@ -12,18 +14,18 @@ assign scores that match the evidence below.
 
 | Requirement | Assessment | Code evidence |
 | --- | --- | --- |
-| C++23, multiple files, standard library only | Complete | `CMakeLists.txt`; `include/`; `src/` |
-| Command-line switches and defaults | Complete | `include/config/config.hpp`; `src/config/config.cpp` |
-| Configuration files and precedence | Complete | `src/config/config.cpp`; `tests/config_tests.cpp` |
-| Physical RAM allocation and bounds | Complete | `include/machine/machine.hpp`; `src/machine/machine.cpp`; `src/machine/cache.cpp` |
-| Per-HART registers, x0, PC, and CSRs | Complete foundation | `include/machine/machine.hpp`; `src/machine/machine.cpp` |
-| HART parking and restart states | Complete foundation | `include/machine/machine.hpp`; `src/machine/machine.cpp` |
-| Sign extension without loops or conditionals | Complete | `include/machine/machine.hpp`; `tests/machine_tests.cpp` |
-| Branch predictor | Complete foundation | `include/machine/branch_predictor.hpp`; `src/machine/branch_predictor.cpp` |
-| SATP, SV32, TLB, and SFENCE.VMA | Complete foundation | `include/machine/mmu.hpp`; `src/machine/mmu.cpp`; `tests/mmu_tests.cpp` |
-| Double-buffered pipeline register | Complete foundation | `include/pipeline/pipeline.hpp`; `tests/pipeline_tests.cpp` |
-| Five threaded stages and two-phase barrier | Complete foundation | `src/pipeline/pipeline.cpp`; `tests/pipeline_tests.cpp` |
-| L1/L2/L3 caches and MESI coherency | Complete foundation | `include/machine/cache.hpp`; `src/machine/cache.cpp`; `tests/cache_tests.cpp` |
+| C++23, multiple files, standard library only | Complete | `CMakeLists.txt:1-43`; `include/`; `src/` |
+| Command-line switches and defaults | Complete | `include/config/config.hpp:17-54`; `src/config/config.cpp:84-126` |
+| Configuration files and precedence | Complete | `src/config/config.cpp:153-197`; `tests/config_tests.cpp:29-82` |
+| Physical RAM allocation and bounds | Complete | `src/machine/machine.cpp:97-133`; `src/machine/cache.cpp:126-131` |
+| Per-HART registers, x0, PC, stack pointer, and CSRs | Complete foundation | `src/machine/machine.cpp:19-95`; `tests/machine_tests.cpp:10-35` |
+| HART parking and restart states | Complete foundation | `include/machine/machine.hpp:30-38`; `src/machine/machine.cpp:90-93` |
+| Sign extension without loops or conditionals | Complete | `include/machine/machine.hpp:40-45`; `tests/machine_tests.cpp:43-45` |
+| Per-HART branch predictor | Complete foundation | `src/machine/branch_predictor.cpp:8-42`; `src/machine/machine.cpp:19-27` |
+| SATP, SV32, TLB, and SFENCE.VMA | Complete foundation | `src/machine/mmu.cpp:18-114`; `tests/mmu_tests.cpp:20-31` |
+| Double-buffered pipeline register | Complete foundation | `include/pipeline/pipeline.hpp:25-37`; `tests/pipeline_tests.cpp:20-28` |
+| Five threaded stages, two-phase barrier, and dormant fetch | Complete foundation | `src/pipeline/pipeline.cpp:10-58`; `tests/pipeline_tests.cpp:45-55` |
+| L1/L2/L3 caches, MESI, and atomic reservations | Complete foundation | `src/machine/cache.cpp:12-241`; `tests/cache_tests.cpp:9-40` |
 
 ## Testing evidence
 
@@ -34,5 +36,5 @@ targets registered in `CMakeLists.txt`.
 ## Honest limitations
 
 Instruction semantics will connect to these Part I foundations in Parts II
-through VII. Exact point values and line references must be copied from Canvas
-after the submitted source is frozen.
+through VII. Exact point values must still be copied from the Canvas rubric;
+the supplied assignment text did not contain its scoring columns.

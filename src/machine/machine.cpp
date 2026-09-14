@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Implements Part I physical machine and per-HART architectural state.
 #include "machine/machine.hpp"
 
@@ -16,14 +16,23 @@ std::uint32_t counter_half(const std::uint64_t value, const bool high) noexcept 
 
 }  // namespace
 
-Hart::Hart(const std::uint32_t id, const bool mmu_enabled) noexcept
-    : hart_id_(id), mmu_enabled_(mmu_enabled) {}
+Hart::Hart(const std::uint32_t id, const bool mmu_enabled,
+           const std::size_t predictor_rows,
+           const std::uint8_t default_prediction)
+    : hart_id_(id), mmu_enabled_(mmu_enabled),
+      branch_predictor_(predictor_rows, default_prediction) {
+    for (std::size_t index = 0; index < registers_.size(); ++index) {
+        if (index != 2) registers_[index] = 0U;  // x2 remains explicitly uninitialized.
+    }
+}
 
 std::uint32_t Hart::read_register(const std::size_t index) const {
     if (index >= registers_.size()) {
         throw std::out_of_range("register index is outside x0-x31");
     }
-    return index == 0 ? 0U : registers_[index];  // x0 is hardwired to zero.
+    if (index == 0) return 0U;  // x0 is hardwired to zero.
+    if (!registers_[index]) throw std::logic_error("register has not been initialized");
+    return *registers_[index];
 }
 
 void Hart::write_register(const std::size_t index, const std::uint32_t value) {
@@ -82,9 +91,12 @@ void Hart::retire_instruction() noexcept { if (status_ == HartStatus::running) +
 HartStatus Hart::status() const noexcept { return status_; }
 void Hart::park(const HartStatus reason) noexcept { status_ = reason; }
 void Hart::restart(const std::uint32_t pc) noexcept { pc_ = pc; status_ = HartStatus::running; }
+BranchPredictor& Hart::branch_predictor() noexcept { return branch_predictor_; }
+const BranchPredictor& Hart::branch_predictor() const noexcept { return branch_predictor_; }
 
 Machine::Machine(const std::size_t memory_size, const std::size_t hart_count,
-                 const bool mmu_enabled)
+                 const bool mmu_enabled, const std::size_t predictor_rows,
+                 const std::uint8_t default_prediction)
     : memory_size_(memory_size),
       memory_(memory_size == 0 ? nullptr : new std::byte[memory_size]),  // Leave RAM uninitialized.
       harts_() {
@@ -93,7 +105,8 @@ Machine::Machine(const std::size_t memory_size, const std::size_t hart_count,
     }
     harts_.reserve(hart_count);
     for (std::size_t index = 0; index < hart_count; ++index) {
-        harts_.emplace_back(static_cast<std::uint32_t>(index), mmu_enabled);  // Index becomes mhartid.
+        harts_.emplace_back(static_cast<std::uint32_t>(index), mmu_enabled,
+                            predictor_rows, default_prediction);  // Index becomes mhartid.
     }
 }
 

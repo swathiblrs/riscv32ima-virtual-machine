@@ -1,10 +1,12 @@
-// Swathi BS, 2026-09-03
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Defines the five-stage instruction latch and deterministic two-phase clock.
 #pragma once
+#include "machine/machine.hpp"
 #include <array>
 #include <barrier>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 
 namespace isa {
 struct PipelineInstruction {
@@ -51,5 +53,21 @@ public:
 private:
     std::array<PipelineStage*, 5> stages_;
     std::uint64_t frequency_hz_{};
+};
+
+class FetchFoundationStage final : public PipelineStage {
+public:
+    // Bind fetch to one HART and its fetch/decode output latch.
+    FetchFoundationStage(Hart& hart, PipelineRegister<PipelineInstruction>& output,
+                         std::function<std::uint32_t(std::uint32_t)> fetch);
+    // Fetch a real word only for running HARTs; parked HARTs inject the required NOP.
+    void rising_edge() override;
+    // Publish the fetched instruction on the falling edge.
+    void falling_edge() override;
+private:
+    Hart& hart_;
+    PipelineRegister<PipelineInstruction>& output_;
+    std::function<std::uint32_t(std::uint32_t)> fetch_;
+    PipelineInstruction next_{};
 };
 }  // namespace isa

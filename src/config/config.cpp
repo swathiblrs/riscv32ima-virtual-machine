@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Parses defaults, configuration files, and command-line overrides.
 #include "config/config.hpp"
 

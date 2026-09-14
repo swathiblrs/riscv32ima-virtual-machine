@@ -1,3 +1,5 @@
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
+// Verifies predictor history, double buffering, barriers, and dormant fetch.
 #include "machine/branch_predictor.hpp"
 #include "pipeline/pipeline.hpp"
 #include <array>
@@ -38,4 +40,13 @@ int main() {
     assert(predictor.predict(0x100));
     isa::BranchPredictor disabled(0, 3);
     assert(!disabled.predict(0x100));
+
+    isa::Hart hart(0);
+    isa::PipelineRegister<isa::PipelineInstruction> fetch_latch;
+    isa::FetchFoundationStage fetch(hart, fetch_latch,
+        [](const std::uint32_t) { return 0xDEADBEEFU; });
+    hart.park(isa::HartStatus::stopped);
+    fetch.rising_edge();
+    fetch.falling_edge();
+    assert(fetch_latch.current().inst == 0x00000013U);
 }

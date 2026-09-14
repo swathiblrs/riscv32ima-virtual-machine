@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-14
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Declares validated Part I command-line and configuration-file settings.
 #pragma once
 

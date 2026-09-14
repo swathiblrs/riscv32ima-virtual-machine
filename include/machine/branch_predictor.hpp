@@ -1,4 +1,4 @@
-// Swathi BS, 2026-09-03
+// Swathi Bangalore Satish (NetID: sbangal1), 2026-09-14
 // Per-HART branch target buffer using the required two-bit shift history.
 #pragma once
 #include <cstddef>

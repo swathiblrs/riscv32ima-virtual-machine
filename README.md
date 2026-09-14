@@ -20,18 +20,22 @@ The current implementation provides:
 - rejection of `f`, `i`, and `o` inside configuration files;
 - configurable physical RAM and multiple HART objects;
 - 32 fixed-width integer registers per HART with enforced `x0` behavior;
+- an explicitly uninitialized stack pointer (`x2`) until startup writes it;
 - per-HART program counter and required CSR storage;
 - branch-free 32-bit sign extension;
 - HART running, stopped, access-fault, page-fault, and illegal-instruction states;
 - SATP hardwiring when the MMU is disabled;
 - a per-HART branch predictor with the required two-bit shift history;
-- SV32 two-level page-table walking, permission checks, and TLB invalidation;
+- SV32 two-level page-table walking, permission checks, and all four
+  address/ASID forms of TLB invalidation;
 - double-buffered pipeline registers;
 - a five-thread, barrier-synchronized, frequency-paced pipeline clock;
 - configurable per-HART L1/L2 caches and a shared L3 cache;
 - cache placement, replacement, write policies, and MESI invalidation;
-- an MMU/TLB-to-cache-to-RAM memory seam; and
-- LR/SC reservations and locked atomic read-modify-write operations.
+- an MMU/TLB-to-cache-to-RAM memory seam;
+- LR/SC reservations and locked atomic read-modify-write operations; and
+- dormant-HART fetch behavior that freezes execution and emits a NOP without
+  reading memory.
 
 Part II ELF loading is intentionally outside this submission milestone.
 
@@ -141,7 +145,9 @@ ctest --test-dir build --output-on-failure
 
 The tests cover configuration defaults, valid and boundary values, size
 suffixes, malformed input, unknown switches, duplicate file keys, forbidden
-file keys, precedence, memory bounds, registers, CSRs, and sign extension.
+file keys, precedence, memory bounds, registers, CSRs, sign extension, SV32,
+TLB fences, branch prediction, cache visibility, LR/SC, atomics, pipeline
+barriers, and dormant-HART fetch behavior.
 
 ## Source layout
 
@@ -150,6 +156,8 @@ include/config/     configuration declarations
 include/machine/    machine and HART declarations
 src/config/         configuration definitions
 src/machine/        machine and HART definitions
+include/pipeline/   pipeline latch and stage declarations
+src/pipeline/       two-phase clock and dormant-fetch foundation
 src/main.cpp        command-line entry point
 tests/              automated tests and future fixtures
 ```
