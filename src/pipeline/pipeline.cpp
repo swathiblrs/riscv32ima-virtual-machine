@@ -14,7 +14,7 @@ PipelineClock::PipelineClock(std::array<PipelineStage*, 5> stages,
 }
 
 void PipelineClock::run(const std::size_t cycles) {
-    std::barrier phase_barrier(static_cast<std::ptrdiff_t>(stages_.size()));
+    std::barrier phase_barrier(static_cast<std::ptrdiff_t>(stages_.size()));  // Five-stage rendezvous.
     std::vector<std::jthread> threads;
     threads.reserve(stages_.size());
     for (PipelineStage* stage : stages_) {
@@ -23,14 +23,14 @@ void PipelineClock::run(const std::size_t cycles) {
                 : std::chrono::nanoseconds{1'000'000'000LL / static_cast<std::int64_t>(frequency_hz_)};
             auto deadline = std::chrono::steady_clock::now();
             for (std::size_t cycle = 0; cycle < cycles; ++cycle) {
-                stage->rising_edge();
-                phase_barrier.arrive_and_wait();
+                stage->rising_edge();                 // Compute from current latches.
+                phase_barrier.arrive_and_wait();      // Finish all computation before timing/latching.
                 if (period != std::chrono::nanoseconds::zero()) {
                     deadline += period;
                     std::this_thread::sleep_until(deadline);
                 }
-                stage->falling_edge();
-                phase_barrier.arrive_and_wait();
+                stage->falling_edge();                // Publish each stage's next latch.
+                phase_barrier.arrive_and_wait();      // Keep every stage on the same cycle.
             }
         });
     }

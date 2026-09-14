@@ -35,7 +35,7 @@ std::uint64_t parse_scaled(
         const char suffix = text.back();
         if (suffix == 'K' || suffix == 'M' || suffix == 'G') {
             text.remove_suffix(1);
-            multiplier = suffix == 'K' ? base : suffix == 'M' ? base * base : base * base * base;
+            multiplier = suffix == 'K' ? base : suffix == 'M' ? base * base : base * base * base;  // K/M/G scale.
         }
     }
     const std::uint64_t number = parse_unsigned(text, key);
@@ -82,7 +82,7 @@ std::size_t cache_index(const std::string_view key) {
 
 // Validate and apply one non-file configuration key to typed storage.
 void apply_entry(Config& config, const std::string_view key, const std::string_view value) {
-    if (key == "m") config.rv32m = parse_toggle(value, key);
+    if (key == "m") config.rv32m = parse_toggle(value, key);  // Keys omit the command-line dash.
     else if (key == "a") config.rv32a = parse_toggle(value, key);
     else if (key == "mem") config.memory_bytes = parse_scaled(value, 1024, key);
     else if (key == "harts") {
@@ -136,7 +136,7 @@ Entries collect_cli(const int argc, const char* const argv[], std::filesystem::p
         if (index + 1 >= argc) throw ConfigError("missing value for switch " + std::string(argument));
         const std::string key{argument.substr(1)};
         const std::string value{argv[index + 1]};
-        if (key == "f") file = value;
+        if (key == "f") file = value;  // Read the file only after CLI syntax is validated.
         else if (key == "i" || key == "o") entries.emplace_back(key, value);
         else {
             Config validation;
@@ -159,7 +159,7 @@ void apply_config_file(Config& config, const std::filesystem::path& path) {
     while (std::getline(input, line)) {
         ++line_number;
         const std::size_t comment = line.find('#');
-        if (comment != std::string::npos) line.erase(comment);
+        if (comment != std::string::npos) line.erase(comment);  // Strip inline/full-line comments.
         std::istringstream fields(line);
         std::string key;
         std::string value;

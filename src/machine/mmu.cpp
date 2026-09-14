@@ -9,7 +9,7 @@ namespace isa {
 namespace {
 // Map fetch/load/store access types to the PTE X/R/W flag positions.
 bool permitted(const std::uint8_t flags, const AccessType access) {
-    const std::uint8_t bit = access == AccessType::fetch ? 3U : access == AccessType::load ? 1U : 2U;
+    const std::uint8_t bit = access == AccessType::fetch ? 3U : access == AccessType::load ? 1U : 2U;  // X/R/W.
     return (flags & static_cast<std::uint8_t>(1U << bit)) != 0;
 }
 }
@@ -22,7 +22,7 @@ Tlb::Tlb(const std::size_t slots, const EvictionPolicy policy)
 std::optional<std::uint64_t> Tlb::lookup(const std::uint32_t address, const AccessType access) {
     ++clock_;
     for (Entry& entry : entries_) {
-        const unsigned offset_bits = entry.level == 1 ? 22U : 12U;
+        const unsigned offset_bits = entry.level == 1 ? 22U : 12U;  // 4 MiB or 4 KiB leaf.
         if (entry.valid && entry.virtual_page == (address >> offset_bits) &&
             permitted(entry.permissions, access)) {
             entry.age = clock_; ++entry.hits;
@@ -36,7 +36,7 @@ std::optional<std::uint64_t> Tlb::lookup(const std::uint32_t address, const Acce
 // Reuse invalid entries before selecting an LFU or age-based victim.
 void Tlb::insert(const std::uint32_t va, const std::uint64_t ppn,
                  const std::uint8_t level, const std::uint8_t permissions) {
-    if (entries_.empty()) return;
+    if (entries_.empty()) return;  // -tlb 0 is the required bypass path.
     auto victim = std::find_if(entries_.begin(), entries_.end(), [](const Entry& e) { return !e.valid; });
     if (victim == entries_.end()) {
         victim = std::min_element(entries_.begin(), entries_.end(), [this](const Entry& a, const Entry& b) {
@@ -69,21 +69,21 @@ Mmu::Mmu(Machine& machine, Hart& hart, const std::size_t slots,
 
 // Walk VPN[1] then VPN[0], stopping at a permitted leaf and caching the mapping.
 std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType access) {
-    const std::uint32_t satp = hart_.read_csr(Csr::satp);
-    if (!enabled_ || (satp >> 31U) == 0) return address;
+    const std::uint32_t satp = hart_.read_csr(Csr::satp);  // MODE occupies bit 31.
+    if (!enabled_ || (satp >> 31U) == 0) return address;  // BARE mode is identity mapping.
     if (const auto hit = tlb_.lookup(address, access)) return *hit;
 
-    std::uint64_t table = static_cast<std::uint64_t>(satp & 0x003FFFFFU) << 12U;
+    std::uint64_t table = static_cast<std::uint64_t>(satp & 0x003FFFFFU) << 12U;  // Root PPN.
     for (int level = 1; level >= 0; --level) {
         const unsigned shift = level == 1 ? 22U : 12U;
-        const std::uint32_t vpn = (address >> shift) & 0x3FFU;
+        const std::uint32_t vpn = (address >> shift) & 0x3FFU;  // Ten bits per SV32 level.
         const std::uint64_t pte_address = table + static_cast<std::uint64_t>(vpn) * 4U;
         if (pte_address > machine_.memory_size() || machine_.memory_size() - pte_address < 4U)
             fault(access, "page-table access is outside RAM");
         std::uint32_t pte{};
         const auto bytes = machine_.memory(static_cast<std::size_t>(pte_address), 4);
         std::memcpy(&pte, bytes.data(), 4);
-        const std::uint8_t flags = static_cast<std::uint8_t>(pte & 0xFFU);
+        const std::uint8_t flags = static_cast<std::uint8_t>(pte & 0xFFU);  // V/R/W/X/U/G/A/D.
         if ((flags & 1U) == 0) fault(access, "invalid page-table entry");
         if ((flags & 0x0EU) != 0) {
             if (!permitted(flags, access)) fault(access, "page permission denied");

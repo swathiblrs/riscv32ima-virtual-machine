@@ -10,7 +10,7 @@ namespace isa {
 
 // Derive the cache geometry once so lookup needs only integer arithmetic.
 Cache::Cache(const CacheConfig& config) : config_(config) {
-    block_size_ = std::size_t{1} << config.block_exponent;
+    block_size_ = std::size_t{1} << config.block_exponent;  // cB stores log2(bytes).
     if (config.kind == CacheKind::direct_mapped) ways_ = 1;
     else if (config.kind == CacheKind::fully_associative) {
         ways_ = std::max<std::size_t>(1, static_cast<std::size_t>(config.size_bytes) / block_size_);
@@ -31,7 +31,7 @@ std::uint64_t Cache::tag_for(const std::uint64_t address) const {
 
 // Search only the selected set and ignore invalid MESI lines.
 Cache::Line* Cache::find(const std::uint64_t address) {
-    const std::size_t first = set_for(address) * ways_;
+    const std::size_t first = set_for(address) * ways_;  // One set's ways are contiguous.
     for (std::size_t way = 0; way < ways_; ++way) {
         Line& line = lines_[first + way];
         if (line.state != MesiState::invalid && line.tag == tag_for(address)) return &line;
@@ -46,8 +46,8 @@ const Cache::Line* Cache::find(const std::uint64_t address) const {
 std::optional<std::byte> Cache::read(const std::uint64_t address) {
     Line* line = find(address);
     if (line == nullptr) return std::nullopt;
-    line->age = ++clock_;
-    ++line->hits;
+    line->age = ++clock_;  // Timestamp supports age-based replacement.
+    ++line->hits;          // Count supports LFU replacement.
     return line->data[static_cast<std::size_t>(address % block_size_)];
 }
 
@@ -84,7 +84,7 @@ void Cache::write(const std::uint64_t address, const std::byte value,
     if (Line* line = find(address)) {
         line->data[static_cast<std::size_t>(address % block_size_)] = value;
         line->state = state;
-        line->dirty = config_.write_policy == WritePolicy::write_back;
+        line->dirty = config_.write_policy == WritePolicy::write_back;  // WB retains dirty state.
         line->age = ++clock_;
     }
 }
@@ -132,7 +132,7 @@ std::vector<std::byte> MemorySystem::read(const std::size_t hart,
                                          const std::uint32_t address,
                                          const std::size_t size,
                                          const AccessType access) {
-    std::lock_guard lock(mutex_);
+    std::lock_guard lock(mutex_);  // Serialize shared L3, RAM, and coherence state.
     const std::uint64_t translated = physical(hart, address, access);
     check(hart, translated, size);
     std::vector<std::byte> result(size);
@@ -140,8 +140,8 @@ std::vector<std::byte> MemorySystem::read(const std::size_t hart,
         const std::uint64_t current = translated + offset;
         std::optional<std::byte> found;
         if (config_.cache_levels > 0) found = l1_[hart].read(current);
-        if (!found && config_.cache_levels > 1) found = l2_[hart].read(current);
-        if (!found && config_.cache_levels > 2) found = l3_.read(current);
+        if (!found && config_.cache_levels > 1) found = l2_[hart].read(current);  // Private L2.
+        if (!found && config_.cache_levels > 2) found = l3_.read(current);        // Shared L3.
         result[offset] = found ? *found
                                : machine_.memory(static_cast<std::size_t>(current), 1).front();
         for (std::size_t level = 0; level < config_.cache_levels; ++level) {
@@ -180,7 +180,7 @@ void MemorySystem::write(const std::size_t hart, const std::uint32_t address,
     check(hart, translated, value.size());
     for (std::size_t offset = 0; offset < value.size(); ++offset) {
         const std::uint64_t current = translated + offset;
-        machine_.memory(static_cast<std::size_t>(current), 1).front() = value[offset];
+        machine_.memory(static_cast<std::size_t>(current), 1).front() = value[offset];  // Backing RAM.
         if (config_.cache_levels > 0) l1_[hart].write(current, value[offset], MesiState::modified);
         if (config_.cache_levels > 1) l2_[hart].write(current, value[offset], MesiState::modified);
         if (config_.cache_levels > 2) l3_.write(current, value[offset], MesiState::modified);
@@ -206,7 +206,7 @@ bool MemorySystem::store_conditional(const std::size_t hart,
     const std::uint64_t translated = physical(hart, address, AccessType::store);
     {
         std::lock_guard lock(mutex_);
-        if (!reservations_[hart] || *reservations_[hart] != translated) return false;
+        if (!reservations_[hart] || *reservations_[hart] != translated) return false;  // SC fails.
         reservations_[hart].reset();
     }
     write(hart, address, std::as_bytes(std::span{&value, 1}));

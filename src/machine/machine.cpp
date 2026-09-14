@@ -23,14 +23,14 @@ std::uint32_t Hart::read_register(const std::size_t index) const {
     if (index >= registers_.size()) {
         throw std::out_of_range("register index is outside x0-x31");
     }
-    return index == 0 ? 0U : registers_[index];
+    return index == 0 ? 0U : registers_[index];  // x0 is hardwired to zero.
 }
 
 void Hart::write_register(const std::size_t index, const std::uint32_t value) {
     if (index >= registers_.size()) {
         throw std::out_of_range("register index is outside x0-x31");
     }
-    if (index != 0) {
+    if (index != 0) {  // Writes to x0 are silently discarded.
         registers_[index] = value;
     }
 }
@@ -63,14 +63,14 @@ std::uint32_t Hart::read_csr(const Csr csr) const {
 
 void Hart::write_csr(const Csr csr, const std::uint32_t value) {
     if (csr == Csr::satp) {
-        satp_ = mmu_enabled_ ? value : 0U;
+        satp_ = mmu_enabled_ ? value : 0U;  // -mmu off hardwires SATP to zero.
         return;
     }
     if (csr == Csr::mhartid) {
         hart_id_ = value;
         return;
     }
-    park(HartStatus::illegal_instruction);
+    park(HartStatus::illegal_instruction);  // A read-only CSR write stops this HART.
     throw std::invalid_argument("CSR is read-only");
 }
 
@@ -86,14 +86,14 @@ void Hart::restart(const std::uint32_t pc) noexcept { pc_ = pc; status_ = HartSt
 Machine::Machine(const std::size_t memory_size, const std::size_t hart_count,
                  const bool mmu_enabled)
     : memory_size_(memory_size),
-      memory_(memory_size == 0 ? nullptr : new std::byte[memory_size]),
+      memory_(memory_size == 0 ? nullptr : new std::byte[memory_size]),  // Leave RAM uninitialized.
       harts_() {
     if (hart_count == 0) {
         throw std::invalid_argument("machine must contain at least one HART");
     }
     harts_.reserve(hart_count);
     for (std::size_t index = 0; index < hart_count; ++index) {
-        harts_.emplace_back(static_cast<std::uint32_t>(index), mmu_enabled);
+        harts_.emplace_back(static_cast<std::uint32_t>(index), mmu_enabled);  // Index becomes mhartid.
     }
 }
 
