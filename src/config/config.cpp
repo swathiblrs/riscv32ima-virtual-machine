@@ -16,6 +16,7 @@ namespace {
 
 using Entries = std::vector<std::pair<std::string, std::string>>;
 
+// Parse the entire token as an unsigned integer; partial conversions are errors.
 std::uint64_t parse_unsigned(
     const std::string_view text, const std::string_view key) {
     std::uint64_t result{};
@@ -26,6 +27,7 @@ std::uint64_t parse_unsigned(
     return result;
 }
 
+// Apply binary suffixes to memory sizes and decimal suffixes to frequencies.
 std::uint64_t parse_scaled(
     std::string_view text, const std::uint64_t base, const std::string_view key) {
     std::uint64_t multiplier = 1;
@@ -43,12 +45,14 @@ std::uint64_t parse_scaled(
     return number * multiplier;
 }
 
+// Accept only the assignment's case-sensitive on/off spelling.
 Toggle parse_toggle(const std::string_view value, const std::string_view key) {
     if (value == "on") return Toggle::on;
     if (value == "off") return Toggle::off;
     throw ConfigError("invalid value for " + std::string(key) + ": " + std::string(value));
 }
 
+// Decode the three policies shared by caches and the TLB.
 EvictionPolicy parse_eviction(const std::string_view value, const std::string_view key) {
     if (value == "fifo") return EvictionPolicy::fifo;
     if (value == "lru") return EvictionPolicy::lru;
@@ -56,6 +60,7 @@ EvictionPolicy parse_eviction(const std::string_view value, const std::string_vi
     throw ConfigError("invalid value for " + std::string(key) + ": " + std::string(value));
 }
 
+// Decode direct, fully associative, or 2^N-way set-associative organization.
 CacheKind parse_cache_kind(
     const std::string_view value, std::uint8_t& ways, const std::string_view key) {
     ways = 0;
@@ -70,10 +75,12 @@ CacheKind parse_cache_kind(
     throw ConfigError("invalid value for " + std::string(key) + ": " + std::string(value));
 }
 
+// Convert a one-based cache key suffix into the zero-based configuration array.
 std::size_t cache_index(const std::string_view key) {
     return static_cast<std::size_t>(key.back() - '1');
 }
 
+// Validate and apply one non-file configuration key to typed storage.
 void apply_entry(Config& config, const std::string_view key, const std::string_view value) {
     if (key == "m") config.rv32m = parse_toggle(value, key);
     else if (key == "a") config.rv32a = parse_toggle(value, key);
@@ -118,6 +125,7 @@ void apply_entry(Config& config, const std::string_view key, const std::string_v
     else throw ConfigError("unknown configuration key: " + std::string(key));
 }
 
+// Collect CLI values first so the optional file can be applied before CLI overrides.
 Entries collect_cli(const int argc, const char* const argv[], std::filesystem::path& file) {
     Entries entries;
     for (int index = 1; index < argc; index += 2) {
@@ -141,6 +149,7 @@ Entries collect_cli(const int argc, const char* const argv[], std::filesystem::p
 
 }  // namespace
 
+// Parse top-to-bottom so later duplicate keys replace earlier values naturally.
 void apply_config_file(Config& config, const std::filesystem::path& path) {
     std::ifstream input(path);
     if (!input) throw ConfigError("cannot open configuration file: " + path.string());
@@ -172,6 +181,7 @@ void apply_config_file(Config& config, const std::filesystem::path& path) {
     }
 }
 
+// Enforce the required defaults < file < command-line precedence sequence.
 Config parse_config(const int argc, const char* const argv[]) {
     Config config;
     std::filesystem::path config_file;
@@ -187,6 +197,7 @@ Config parse_config(const int argc, const char* const argv[]) {
     return config;
 }
 
+// Keep fatal-error help synchronized with the switches recognized above.
 void print_usage(std::ostream& output, const std::string_view program_name) {
     output << "Usage: " << program_name << " -i ELF_FILE [switch value ...]\n"
            << "  -f FILE  configuration file       -o FILE  output file (default -)\n"

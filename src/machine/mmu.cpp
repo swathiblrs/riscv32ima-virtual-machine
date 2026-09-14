@@ -7,15 +7,18 @@
 
 namespace isa {
 namespace {
+// Map fetch/load/store access types to the PTE X/R/W flag positions.
 bool permitted(const std::uint8_t flags, const AccessType access) {
     const std::uint8_t bit = access == AccessType::fetch ? 3U : access == AccessType::load ? 1U : 2U;
     return (flags & static_cast<std::uint8_t>(1U << bit)) != 0;
 }
 }
 
+// A zero-sized vector intentionally represents a disabled TLB.
 Tlb::Tlb(const std::size_t slots, const EvictionPolicy policy)
     : entries_(slots), policy_(policy) {}
 
+// Match the virtual page at the stored leaf size and reconstruct its offset.
 std::optional<std::uint64_t> Tlb::lookup(const std::uint32_t address, const AccessType access) {
     ++clock_;
     for (Entry& entry : entries_) {
@@ -30,6 +33,7 @@ std::optional<std::uint64_t> Tlb::lookup(const std::uint32_t address, const Acce
     return std::nullopt;
 }
 
+// Reuse invalid entries before selecting an LFU or age-based victim.
 void Tlb::insert(const std::uint32_t va, const std::uint64_t ppn,
                  const std::uint8_t level, const std::uint8_t permissions) {
     if (entries_.empty()) return;
@@ -43,16 +47,19 @@ void Tlb::insert(const std::uint32_t va, const std::uint64_t ppn,
     *victim = {va >> bits, ppn, ++clock_, 0, level, permissions, true};
 }
 
+// SFENCE.VMA supports both global and address-selective invalidation.
 void Tlb::sfence(const std::optional<std::uint32_t> address) {
     for (Entry& entry : entries_) {
         if (!address || entry.virtual_page == (*address >> (entry.level == 1 ? 22U : 12U))) entry.valid = false;
     }
 }
 
+// Keep translation state per HART while sharing the physical machine allocation.
 Mmu::Mmu(Machine& machine, Hart& hart, const std::size_t slots,
          const EvictionPolicy policy, const bool enabled)
     : machine_(machine), hart_(hart), tlb_(slots, policy), enabled_(enabled) {}
 
+// Translation faults park the HART with an access-specific status before unwinding.
 [[noreturn]] void Mmu::fault(const AccessType access, const char* message) {
     hart_.park(access == AccessType::fetch ? HartStatus::instruction_page_fault
                : access == AccessType::load ? HartStatus::load_page_fault
@@ -60,6 +67,7 @@ Mmu::Mmu(Machine& machine, Hart& hart, const std::size_t slots,
     throw std::runtime_error(message);
 }
 
+// Walk VPN[1] then VPN[0], stopping at a permitted leaf and caching the mapping.
 std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType access) {
     const std::uint32_t satp = hart_.read_csr(Csr::satp);
     if (!enabled_ || (satp >> 31U) == 0) return address;
@@ -89,6 +97,7 @@ std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType acces
     fault(access, "SV32 walk reached level zero without a leaf");
 }
 
+// A disabled MMU/TLB makes the privileged fence a required no-op.
 void Mmu::sfence_vma(const std::optional<std::uint32_t> address) {
     if (enabled_) tlb_.sfence(address);
 }

@@ -17,11 +17,17 @@ enum class MesiState : std::uint8_t { modified, exclusive, shared, invalid };
 
 class Cache {
 public:
+    // Allocate sets, ways, and blocks from one validated cache configuration.
     explicit Cache(const CacheConfig& config);
+    // Return one byte on a valid-tag hit and update replacement metadata.
     [[nodiscard]] std::optional<std::byte> read(std::uint64_t address);
+    // Install a physical-memory block in a selected cache way.
     void fill(std::uint64_t address, std::span<const std::byte> block, MesiState state);
+    // Update a resident byte and its MESI/dirty state.
     void write(std::uint64_t address, std::byte value, MesiState state);
+    // Mark a resident line invalid after another HART obtains ownership.
     void invalidate(std::uint64_t address);
+    // Query the state of a matching line, or Invalid on a miss.
     [[nodiscard]] MesiState state(std::uint64_t address) const;
 private:
     struct Line { std::uint64_t tag{}, age{}, hits{}; std::vector<std::byte> data; MesiState state{MesiState::invalid}; bool dirty{}; };
@@ -37,12 +43,18 @@ private:
 
 class MemorySystem {
 public:
+    // Construct per-HART private caches/MMUs and the shared L3 cache.
     MemorySystem(Machine& machine, const Config& config);
+    // Translate and read bytes through the configured hierarchy.
     [[nodiscard]] std::vector<std::byte> read(std::size_t hart, std::uint32_t address,
                                               std::size_t size, AccessType access);
+    // Translate and write bytes while maintaining coherency.
     void write(std::size_t hart, std::uint32_t address, std::span<const std::byte> value);
+    // Load a word and establish an LR reservation.
     [[nodiscard]] std::uint32_t load_reserved(std::size_t hart, std::uint32_t address);
+    // Store a word only if this HART's reservation remains valid.
     [[nodiscard]] bool store_conditional(std::size_t hart, std::uint32_t address, std::uint32_t value);
+    // Perform a synchronized atomic read-modify-write and return the prior word.
     [[nodiscard]] std::uint32_t atomic(std::size_t hart, std::uint32_t address,
                                       const std::function<std::uint32_t(std::uint32_t)>& operation);
 private:

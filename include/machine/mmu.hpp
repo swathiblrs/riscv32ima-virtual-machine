@@ -13,10 +13,14 @@ enum class AccessType : std::uint8_t { fetch, load, store };
 
 class Tlb {
 public:
+    // Allocate the configured number of translation slots.
     Tlb(std::size_t slots, EvictionPolicy policy);
+    // Look up a permitted mapping and update replacement metadata.
     [[nodiscard]] std::optional<std::uint64_t> lookup(std::uint32_t address, AccessType access);
+    // Install a 4 KiB or 4 MiB leaf translation.
     void insert(std::uint32_t virtual_address, std::uint64_t physical_page,
                 std::uint8_t leaf_level, std::uint8_t permissions);
+    // Invalidate all entries or only entries matching one virtual address.
     void sfence(std::optional<std::uint32_t> virtual_address = std::nullopt);
 private:
     struct Entry {
@@ -31,11 +35,15 @@ private:
 
 class Mmu {
 public:
+    // Bind one HART's SATP and TLB to shared physical machine memory.
     Mmu(Machine& machine, Hart& hart, std::size_t tlb_slots,
         EvictionPolicy policy, bool enabled);
+    // Return a physical address using BARE mode, a TLB hit, or an SV32 walk.
     [[nodiscard]] std::uint64_t translate(std::uint32_t address, AccessType access);
+    // Implement SFENCE.VMA; a disabled MMU makes it a no-op.
     void sfence_vma(std::optional<std::uint32_t> address = std::nullopt);
 private:
+    // Park the bound HART with an access-specific page-fault reason.
     [[noreturn]] void fault(AccessType access, const char* message);
     Machine& machine_;
     Hart& hart_;

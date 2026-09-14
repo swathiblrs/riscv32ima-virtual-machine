@@ -43,22 +43,31 @@ enum class HartStatus : std::uint8_t {
 
 class Hart {
 public:
+    // Initialize one HART with its hardware ID and MMU wiring policy.
     explicit Hart(std::uint32_t id, bool mmu_enabled = true) noexcept;
 
+    // Read x0 as zero and validate the architectural register index.
     [[nodiscard]] std::uint32_t read_register(std::size_t index) const;
+    // Discard x0 writes and validate the architectural register index.
     void write_register(std::size_t index, std::uint32_t value);
 
+    // Return or replace this HART's 32-bit instruction address.
     [[nodiscard]] std::uint32_t program_counter() const noexcept;
     void set_program_counter(std::uint32_t value) noexcept;
 
+    // Read an explicitly numbered CSR, including halves of 64-bit counters.
     [[nodiscard]] std::uint32_t read_csr(Csr csr) const;
+    // Write a writable CSR or park the HART for an illegal read-only write.
     void write_csr(Csr csr, std::uint32_t value);
 
+    // Counter setters support deterministic initialization and tests.
     void set_cycle(std::uint64_t value) noexcept;
     void set_time(std::uint64_t value) noexcept;
     void set_instret(std::uint64_t value) noexcept;
+    // Advance counters only while this HART is running.
     void tick_cycle() noexcept;
     void retire_instruction() noexcept;
+    // Query or change the observable execution/parking state.
     [[nodiscard]] HartStatus status() const noexcept;
     void park(HartStatus reason) noexcept;
     void restart(std::uint32_t pc) noexcept;
@@ -77,15 +86,20 @@ private:
 
 class Machine {
 public:
+    // Allocate uninitialized RAM and the configured number of HARTs.
     Machine(std::size_t memory_size, std::size_t hart_count, bool mmu_enabled = true);
 
+    // Report the physical allocation size in bytes.
     [[nodiscard]] std::size_t memory_size() const noexcept;
+    // Return checked mutable or read-only physical-memory views.
     [[nodiscard]] std::span<std::byte> memory(std::size_t address, std::size_t size);
     [[nodiscard]] std::span<const std::byte> memory(
         std::size_t address, std::size_t size) const;
 
+    // Select a HART with vector bounds validation.
     [[nodiscard]] Hart& hart(std::size_t index);
     [[nodiscard]] const Hart& hart(std::size_t index) const;
+    // Report the configured number of HARTs.
     [[nodiscard]] std::size_t hart_count() const noexcept;
 
 private:

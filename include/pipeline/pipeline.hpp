@@ -21,8 +21,11 @@ struct PipelineInstruction {
 template <typename Value>
 class PipelineRegister {
 public:
+    // Stages may observe only the value latched on the prior falling edge.
     [[nodiscard]] const Value& current() const noexcept { return current_; }
+    // Rising-edge work writes private next state without changing current state.
     void write_next(const Value& value) noexcept { next_ = value; }
+    // The falling edge is the only operation that publishes next state.
     void latch() noexcept { current_ = next_; }
 private:
     Value current_{};
@@ -32,14 +35,18 @@ private:
 class PipelineStage {
 public:
     virtual ~PipelineStage() = default;
+    // Compute from stable current state during the rising phase.
     virtual void rising_edge() = 0;
+    // Publish next state during the falling phase.
     virtual void falling_edge() = 0;
 };
 
 class PipelineClock {
 public:
+    // Validate exactly five stages and optionally configure real-time pacing.
     explicit PipelineClock(std::array<PipelineStage*, 5> stages,
                            std::uint64_t frequency_hz = 0);
+    // Run every stage in its own thread for a fixed number of cycles.
     void run(std::size_t cycles);
 private:
     std::array<PipelineStage*, 5> stages_;
