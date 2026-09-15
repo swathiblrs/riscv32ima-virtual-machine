@@ -1,28 +1,84 @@
 # RV32IMA Virtual Machine
 
-## Open the project
+## Requirements
 
-Open Terminal and enter the project directory:
+- CMake 3.20 or newer
+- A C++23 compiler
+- POSIX thread support
+
+The project uses only the C++ standard library.
+
+## Download
+
+Clone the repository and enter its root directory:
 
 ```sh
-cd "/Users/swathibs/Desktop/projects/Computer Organisation Project"
+git clone https://github.com/swathiblrs/riscv32ima-virtual-machine.git
+cd riscv32ima-virtual-machine
 ```
 
-Confirm that you are in the correct directory:
+If the project has already been downloaded, open a terminal in the directory
+that contains `CMakeLists.txt`.
+
+## Build
 
 ```sh
-pwd
-ls
+cmake -S . -B build
+cmake --build build
 ```
 
-The file list should include `CMakeLists.txt`, `include`, `src`, and `tests`.
-
-## Compile
-
-Compile the program with Apple Clang:
+## Test
 
 ```sh
-clang++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+ctest --test-dir build --output-on-failure
+```
+
+Expected result:
+
+```text
+100% tests passed, 0 tests failed out of 5
+```
+
+The test suite covers configuration and precedence, machine memory, registers,
+CSRs, sign extension, the MMU, caches, atomic operations, and pipeline
+synchronization.
+
+## Run
+
+Run with the default configuration:
+
+```sh
+./build/isa -i program.elf
+```
+
+Expected output:
+
+```text
+RV32IMA machine: 4 HART(s), 1048576 bytes RAM, input program.elf
+```
+
+Run with custom settings:
+
+```sh
+./build/isa -i program.elf -harts 2 -mem 512K -mmu off
+```
+
+Expected output:
+
+```text
+RV32IMA machine: 2 HART(s), 524288 bytes RAM, input program.elf
+```
+
+Part I records the required input path but does not load the ELF file. ELF
+loading will be implemented in Part II, so `program.elf` can be a placeholder when
+testing Part I.
+
+## Build without CMake
+
+If CMake is unavailable, compile directly from the repository root:
+
+```sh
+c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   -Werror -pthread -Iinclude \
   src/config/config.cpp \
   src/machine/branch_predictor.cpp \
@@ -34,83 +90,8 @@ clang++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   -o isa
 ```
 
-Successful compilation returns to the terminal prompt without displaying an
-error. Confirm that the executable exists:
-
-```sh
-ls -l isa
-```
-
-## Run
-
-Run the program with its default machine configuration:
+Run the directly compiled executable with:
 
 ```sh
 ./isa -i program.elf
-```
-
-Expected output:
-
-```text
-RV32IMA machine: 4 HART(s), 1048576 bytes RAM, input program.elf
-```
-
-Run with two HARTs, 512 KiB of RAM, and the MMU disabled:
-
-```sh
-./isa -i program.elf -harts 2 -mem 512K -mmu off
-```
-
-Expected output:
-
-```text
-RV32IMA machine: 2 HART(s), 524288 bytes RAM, input program.elf
-```
-
-The lines under "Expected output" are examples printed by the program. Do not
-copy those lines back into Terminal as commands.
-
-## Run all tests
-
-Compile and run the five test programs:
-
-```sh
-mkdir -p test-build
-
-for test in config machine pipeline mmu cache; do
-  clang++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
-    -Werror -pthread -Iinclude \
-    src/config/config.cpp \
-    src/machine/branch_predictor.cpp \
-    src/machine/cache.cpp \
-    src/machine/machine.cpp \
-    src/machine/mmu.cpp \
-    src/pipeline/pipeline.cpp \
-    tests/${test}_tests.cpp \
-    -o test-build/${test}_tests || exit 1
-
-  ./test-build/${test}_tests || exit 1
-  echo "${test}_tests: PASS"
-done
-```
-
-Expected output:
-
-```text
-config_tests: PASS
-machine_tests: PASS
-pipeline_tests: PASS
-mmu_tests: PASS
-cache_tests: PASS
-```
-
-## Optional CMake workflow
-
-If CMake is installed, the equivalent commands are:
-
-```sh
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/isa -i program.elf
 ```
