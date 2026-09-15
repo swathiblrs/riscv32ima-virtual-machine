@@ -8,17 +8,59 @@
 
 The project uses only the C++ standard library.
 
-## Download
+## Open the submitted project
 
-Clone the repository and enter its root directory:
+Extract the submitted ZIP file. Open a terminal in the extracted project root,
+which is the directory containing `CMakeLists.txt`.
+
+Confirm that the expected files are present:
 
 ```sh
-git clone https://github.com/swathiblrs/riscv32ima-virtual-machine.git
-cd riscv32ima-virtual-machine
+ls
 ```
 
-If the project has already been downloaded, open a terminal in the directory
-that contains `CMakeLists.txt`.
+## Project structure
+
+```text
+Computer Organisation Project/
+├── BUILD.md
+├── CMakeLists.txt
+├── README.md
+├── RUBRIC.1.md
+├── docs/                         reserved for project documentation
+├── include/
+│   ├── config/
+│   │   └── config.hpp
+│   ├── elf/                      reserved for Part II
+│   ├── machine/
+│   │   ├── branch_predictor.hpp
+│   │   ├── cache.hpp
+│   │   ├── machine.hpp
+│   │   └── mmu.hpp
+│   └── pipeline/
+│       └── pipeline.hpp
+├── src/
+│   ├── config/
+│   │   └── config.cpp
+│   ├── elf/                      reserved for Part II
+│   ├── machine/
+│   │   ├── branch_predictor.cpp
+│   │   ├── cache.cpp
+│   │   ├── machine.cpp
+│   │   └── mmu.cpp
+│   ├── pipeline/
+│   │   └── pipeline.cpp
+│   └── main.cpp
+└── tests/
+    ├── cache_tests.cpp
+    ├── config_tests.cpp
+    ├── fixtures/                 reserved for test inputs
+    ├── integration/              reserved for integration tests
+    ├── machine_tests.cpp
+    ├── mmu_tests.cpp
+    ├── pipeline_tests.cpp
+    └── unit/                     reserved unit-test organization
+```
 
 ## Build
 
