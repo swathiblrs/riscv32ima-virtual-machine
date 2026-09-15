@@ -1,1 +1,4 @@
 /build/
+/isa
+/test-build/
+.DS_Store
