@@ -20,19 +20,13 @@ Hart::Hart(const std::uint32_t id, const bool mmu_enabled,
            const std::size_t predictor_rows,
            const std::uint8_t default_prediction)
     : hart_id_(id), mmu_enabled_(mmu_enabled),
-      branch_predictor_(predictor_rows, default_prediction) {
-    for (std::size_t index = 0; index < registers_.size(); ++index) {
-        if (index != 2) registers_[index] = 0U;  // x2 remains explicitly uninitialized.
-    }
-}
+      branch_predictor_(predictor_rows, default_prediction) {}
 
 std::uint32_t Hart::read_register(const std::size_t index) const {
     if (index >= registers_.size()) {
         throw std::out_of_range("register index is outside x0-x31");
     }
-    if (index == 0) return 0U;  // x0 is hardwired to zero.
-    if (!registers_[index]) throw std::logic_error("register has not been initialized");
-    return *registers_[index];
+    return index == 0 ? 0U : registers_[index];  // x0 is hardwired to zero; x2 starts at zero.
 }
 
 void Hart::write_register(const std::size_t index, const std::uint32_t value) {

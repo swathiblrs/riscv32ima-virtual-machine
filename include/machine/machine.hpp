@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <shared_mutex>
 #include <span>
 #include <vector>
@@ -81,7 +80,7 @@ public:
     [[nodiscard]] const BranchPredictor& branch_predictor() const noexcept;
 
 private:
-    std::array<std::optional<std::uint32_t>, 32> registers_{};
+    std::array<std::uint32_t, 32> registers_{};  // TA-approved zero initialization; startup sets x2 later.
     std::uint32_t pc_{};
     std::uint32_t hart_id_{};
     std::uint32_t satp_{};

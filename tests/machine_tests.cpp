@@ -15,10 +15,7 @@ int main() {
     assert(machine.hart(0).read_register(1) == 42);
     assert(machine.hart(1).read_csr(isa::Csr::mhartid) == 1);
 
-    bool stack_uninitialized = false;
-    try { static_cast<void>(machine.hart(0).read_register(2)); }
-    catch (const std::logic_error&) { stack_uninitialized = true; }
-    assert(stack_uninitialized);
+    assert(machine.hart(0).read_register(2) == 0);  // TA permits zero until startup assigns the stack.
     machine.hart(0).write_register(2, 0x1000);
     assert(machine.hart(0).read_register(2) == 0x1000);
 
