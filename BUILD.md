@@ -1,24 +1,35 @@
-# Build and synchronization notes
+# Build Instructions
 
-Build and test with CMake:
+From the project root (the directory containing `CMakeLists.txt`), compile the
+default program with CMake:
 
 ```sh
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build --output-on-failure
 ```
 
-The pipeline uses one thread for each of its five stages. All stage threads
-meet at a barrier after the rising (compute) phase and again after the falling
-(latch) phase. A stage reads only current latches during compute and writes
-only next values; visible state changes only during latch.
+The executable is created at `build/isa`. Run it with:
 
-Shared structures use this fixed outer-to-inner lock order to prevent deadlock:
-
-```text
-L1 -> L2 -> L3 -> physical RAM
+```sh
+./build/isa -i program.elf
 ```
 
-Locks for multiple address-indexed objects are acquired in ascending index
-order. Standard I/O uses a separate I/O mutex and no memory lock may be held
-while acquiring it.
+For Part I, `program.elf` is recorded as the input path but does not need to
+exist yet because ELF loading belongs to Part II.
+
+To compile without CMake, use a C++23 compiler from the project root:
+
+```sh
+c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
+  -Werror -pthread -Iinclude \
+  src/config/config.cpp \
+  src/machine/branch_predictor.cpp \
+  src/machine/cache.cpp \
+  src/machine/machine.cpp \
+  src/machine/mmu.cpp \
+  src/pipeline/pipeline.cpp \
+  src/main.cpp \
+  -o isa
+```
+
+This project requires a C++23 compiler and POSIX thread support.

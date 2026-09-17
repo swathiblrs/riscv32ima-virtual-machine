@@ -8,6 +8,12 @@
 
 The project uses only the C++ standard library.
 
+## Submission contents
+
+Submit the complete project source as a ZIP file. Include the files and folders
+shown below, but exclude generated files such as `build/`, `test-build/`,
+`isa`, object files, and `.DS_Store`.
+
 ## Open the submitted project
 
 Extract the submitted ZIP file. Open a terminal in the extracted project root,
