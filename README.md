@@ -10,7 +10,7 @@ The project uses only the C++ standard library.
 
 ## Submission contents
 
-Submit the complete project source as a ZIP file. Include the files and folders
+Submitted the complete project source as a ZIP file. Include the files and folders
 shown below, but exclude generated files such as `build/`, `test-build/`,
 `isa`, object files, and `.DS_Store`.
 
@@ -24,6 +24,13 @@ Confirm that the expected files are present:
 ```sh
 ls
 ```
+
+## Viewing the rubric
+
+`RUBRIC.1.md` uses Markdown tables. In Visual Studio Code, open the file and
+press **Command+Shift+V** on macOS (**Ctrl+Shift+V** on Windows or Linux) to see
+the rendered tables. To open the source and preview side by side, press
+**Command+K**, then **V** on macOS (**Ctrl+K**, then **V** on Windows or Linux).
 
 ## Project structure
 

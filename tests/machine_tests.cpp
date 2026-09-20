@@ -15,6 +15,16 @@ int main() {
     assert(machine.hart(0).read_register(1) == 42);
     assert(machine.hart(1).read_csr(isa::Csr::mhartid) == 1);
 
+    bool mhartid_write_rejected = false;
+    try {
+        machine.hart(1).write_csr(isa::Csr::mhartid, 7);
+    } catch (const std::invalid_argument&) {
+        mhartid_write_rejected = true;
+    }
+    assert(mhartid_write_rejected);
+    assert(machine.hart(1).read_csr(isa::Csr::mhartid) == 1);
+    assert(machine.hart(1).status() == isa::HartStatus::illegal_instruction);
+
     assert(machine.hart(0).read_register(2) == 0);  // TA permits zero until startup assigns the stack.
     machine.hart(0).write_register(2, 0x1000);
     assert(machine.hart(0).read_register(2) == 0x1000);

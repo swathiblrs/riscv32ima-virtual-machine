@@ -69,11 +69,7 @@ void Hart::write_csr(const Csr csr, const std::uint32_t value) {
         satp_ = mmu_enabled_ ? value : 0U;  // -mmu off hardwires SATP to zero.
         return;
     }
-    if (csr == Csr::mhartid) {
-        hart_id_ = value;
-        return;
-    }
-    park(HartStatus::illegal_instruction);  // A read-only CSR write stops this HART.
+    park(HartStatus::illegal_instruction);  // Writes to mhartid and counter CSRs are illegal.
     throw std::invalid_argument("CSR is read-only");
 }
 
