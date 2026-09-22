@@ -25,6 +25,7 @@ add_executable(isa
 
 add_library(isa_machine
     src/config/config.cpp
+    src/elf/elf_loader.cpp
     src/machine/branch_predictor.cpp
     src/machine/cache.cpp
     src/machine/machine.cpp
@@ -61,4 +62,8 @@ if (BUILD_TESTING)
     add_executable(cache_tests tests/cache_tests.cpp)
     target_link_libraries(cache_tests PRIVATE isa_machine Threads::Threads)
     add_test(NAME cache_tests COMMAND cache_tests)
+
+    add_executable(elf_tests tests/elf_tests.cpp)
+    target_link_libraries(elf_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME elf_tests COMMAND elf_tests)
 endif()

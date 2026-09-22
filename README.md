@@ -27,7 +27,7 @@ ls
 
 ## Viewing the rubric
 
-`RUBRIC.1.md` uses Markdown tables. In Visual Studio Code, open the file and
+The `RUBRIC.*.md` files use Markdown tables. In Visual Studio Code, open one and
 press **Command+Shift+V** on macOS (**Ctrl+Shift+V** on Windows or Linux) to see
 the rendered tables. To open the source and preview side by side, press
 **Command+K**, then **V** on macOS (**Ctrl+K**, then **V** on Windows or Linux).
@@ -40,11 +40,13 @@ Computer Organisation Project/
 ├── CMakeLists.txt
 ├── README.md
 ├── RUBRIC.1.md
+├── RUBRIC.2.md
 ├── docs/                         reserved for project documentation
 ├── include/
 │   ├── config/
 │   │   └── config.hpp
-│   ├── elf/                      reserved for Part II
+│   ├── elf/
+│   │   └── elf_loader.hpp
 │   ├── machine/
 │   │   ├── branch_predictor.hpp
 │   │   ├── cache.hpp
@@ -55,7 +57,8 @@ Computer Organisation Project/
 ├── src/
 │   ├── config/
 │   │   └── config.cpp
-│   ├── elf/                      reserved for Part II
+│   ├── elf/
+│   │   └── elf_loader.cpp
 │   ├── machine/
 │   │   ├── branch_predictor.cpp
 │   │   ├── cache.cpp
@@ -67,6 +70,7 @@ Computer Organisation Project/
 └── tests/
     ├── cache_tests.cpp
     ├── config_tests.cpp
+    ├── elf_tests.cpp
     ├── fixtures/                 reserved for test inputs
     ├── integration/              reserved for integration tests
     ├── machine_tests.cpp
@@ -91,16 +95,16 @@ ctest --test-dir build --output-on-failure
 Expected result:
 
 ```text
-100% tests passed, 0 tests failed out of 5
+100% tests passed, 0 tests failed out of 6
 ```
 
-The test suite covers configuration and precedence, machine memory, registers,
-CSRs, sign extension, the MMU, caches, atomic operations, and pipeline
-synchronization.
+The test suite covers configuration and precedence, ELF validation and loading,
+machine memory, registers, CSRs, sign extension, the MMU, caches, atomic
+operations, and pipeline synchronization.
 
 ## Run
 
-Run with the default configuration:
+Run with a 32-bit, little-endian RISC-V executable:
 
 ```sh
 ./build/isa -i program.elf
@@ -109,8 +113,10 @@ Run with the default configuration:
 Expected output:
 
 ```text
-RV32IMA machine: 4 HART(s), 1048576 bytes RAM, input program.elf
+RV32IMA machine: 4 HART(s), 1048576 bytes RAM, loaded N segment(s), entry 0xADDRESS, input program.elf
 ```
+
+`N` is the number of `PT_LOAD` segments and `ADDRESS` is the ELF entry point.
 
 Run with custom settings:
 
@@ -121,12 +127,8 @@ Run with custom settings:
 Expected output:
 
 ```text
-RV32IMA machine: 2 HART(s), 524288 bytes RAM, input program.elf
+RV32IMA machine: 2 HART(s), 524288 bytes RAM, loaded N segment(s), entry 0xADDRESS, input program.elf
 ```
-
-Part I records the required input path but does not load the ELF file. ELF
-loading will be implemented in Part II, so `program.elf` can be a placeholder when
-testing Part I.
 
 ## Build without CMake
 
@@ -136,6 +138,7 @@ If CMake is unavailable, compile directly from the repository root:
 c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   -Werror -pthread -Iinclude \
   src/config/config.cpp \
+  src/elf/elf_loader.cpp \
   src/machine/branch_predictor.cpp \
   src/machine/cache.cpp \
   src/machine/machine.cpp \

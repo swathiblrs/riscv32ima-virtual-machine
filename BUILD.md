@@ -14,8 +14,7 @@ The executable is created at `build/isa`. Run it with:
 ./build/isa -i program.elf
 ```
 
-For Part I, `program.elf` is recorded as the input path but does not need to
-exist yet because ELF loading belongs to Part II.
+`program.elf` must be a 32-bit, little-endian RISC-V executable ELF file.
 
 To compile without CMake, use a C++23 compiler from the project root:
 
@@ -23,6 +22,7 @@ To compile without CMake, use a C++23 compiler from the project root:
 c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   -Werror -pthread -Iinclude \
   src/config/config.cpp \
+  src/elf/elf_loader.cpp \
   src/machine/branch_predictor.cpp \
   src/machine/cache.cpp \
   src/machine/machine.cpp \
