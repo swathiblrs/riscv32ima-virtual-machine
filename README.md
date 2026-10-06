@@ -41,6 +41,7 @@ Computer Organisation Project/
 ├── README.md
 ├── RUBRIC.1.md
 ├── RUBRIC.2.md
+├── RUBRIC.3.md
 ├── docs/                         reserved for project documentation
 ├── include/
 │   ├── config/
@@ -53,6 +54,7 @@ Computer Organisation Project/
 │   │   ├── machine.hpp
 │   │   └── mmu.hpp
 │   └── pipeline/
+│       ├── fetch.hpp
 │       └── pipeline.hpp
 ├── src/
 │   ├── config/
@@ -65,6 +67,7 @@ Computer Organisation Project/
 │   │   ├── machine.cpp
 │   │   └── mmu.cpp
 │   ├── pipeline/
+│   │   ├── fetch.cpp
 │   │   └── pipeline.cpp
 │   └── main.cpp
 └── tests/
@@ -100,7 +103,7 @@ Expected result:
 
 The test suite covers configuration and precedence, ELF validation and loading,
 machine memory, registers, CSRs, sign extension, the MMU, caches, atomic
-operations, and pipeline synchronization.
+operations, instruction fetch, branch prediction, and pipeline synchronization.
 
 ## Run
 
@@ -143,6 +146,7 @@ c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   src/machine/cache.cpp \
   src/machine/machine.cpp \
   src/machine/mmu.cpp \
+  src/pipeline/fetch.cpp \
   src/pipeline/pipeline.cpp \
   src/main.cpp \
   -o isa

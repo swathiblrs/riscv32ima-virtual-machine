@@ -115,6 +115,9 @@ MemorySystem::MemorySystem(Machine& machine, const Config& config)
     }
 }
 
+Hart& MemorySystem::hart(const std::size_t index) { return machine_.hart(index); }
+const Hart& MemorySystem::hart(const std::size_t index) const { return machine_.hart(index); }
+
 // Every access passes through address translation before caches or RAM.
 std::uint64_t MemorySystem::physical(const std::size_t hart,
                                      const std::uint32_t address,

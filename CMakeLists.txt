@@ -30,6 +30,7 @@ add_library(isa_machine
     src/machine/cache.cpp
     src/machine/machine.cpp
     src/machine/mmu.cpp
+    src/pipeline/fetch.cpp
     src/pipeline/pipeline.cpp
 )
 

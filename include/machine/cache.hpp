@@ -59,6 +59,9 @@ public:
     // Perform a synchronized atomic read-modify-write and return the prior word.
     [[nodiscard]] std::uint32_t atomic(std::size_t hart, std::uint32_t address,
                                       const std::function<std::uint32_t(std::uint32_t)>& operation);
+    // Select the architectural HART paired with this memory-system slot.
+    [[nodiscard]] Hart& hart(std::size_t index);
+    [[nodiscard]] const Hart& hart(std::size_t index) const;
 private:
     [[nodiscard]] std::uint64_t physical(std::size_t hart, std::uint32_t address, AccessType access);
     void check(std::size_t hart, std::uint64_t address, std::size_t size);
