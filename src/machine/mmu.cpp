@@ -2,7 +2,6 @@
 // Performs the two-level SV32 walk and parks a HART on translation failure.
 #include "machine/mmu.hpp"
 #include <algorithm>
-#include <cstring>
 #include <stdexcept>
 
 namespace isa {
@@ -68,15 +67,25 @@ Mmu::Mmu(Machine& machine, Hart& hart, const std::size_t slots,
     : machine_(machine), hart_(hart), tlb_(slots, policy), enabled_(enabled) {}
 
 // Translation faults park the HART with an access-specific status before unwinding.
-[[noreturn]] void Mmu::fault(const AccessType access, const char* message) {
-    hart_.park(access == AccessType::fetch ? HartStatus::instruction_page_fault
+[[noreturn]] void Mmu::fault(const AccessType access, const char* message,
+                             HartStatus* deferred_fault) {
+    const auto reason = access == AccessType::fetch ? HartStatus::instruction_page_fault
                : access == AccessType::load ? HartStatus::load_page_fault
-                                            : HartStatus::store_page_fault);
+                                            : HartStatus::store_page_fault;
+    if (deferred_fault) *deferred_fault = reason;
+    else hart_.park(reason);
     throw std::runtime_error(message);
 }
 
 // Walk VPN[1] then VPN[0], stopping at a permitted leaf and caching the mapping.
-std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType access) {
+std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType access,
+                             HartStatus* deferred_fault, std::size_t* walk_cycles,
+                             const PteReader& read_pte) {
+    const auto generation = hart_.address_space_generation();
+    if (generation != satp_generation_) {
+        tlb_.sfence();
+        satp_generation_ = generation;
+    }
     const std::uint32_t satp = hart_.read_csr(Csr::satp);  // MODE occupies bit 31.
     if (!enabled_ || (satp >> 31U) == 0) return address;  // BARE mode is identity mapping.
     const auto asid = static_cast<std::uint16_t>((satp >> 22U) & 0x1FFU);
@@ -84,18 +93,26 @@ std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType acces
 
     std::uint64_t table = static_cast<std::uint64_t>(satp & 0x003FFFFFU) << 12U;  // Root PPN.
     for (int level = 1; level >= 0; --level) {
+        if (walk_cycles) ++*walk_cycles;
         const unsigned shift = level == 1 ? 22U : 12U;
         const std::uint32_t vpn = (address >> shift) & 0x3FFU;  // Ten bits per SV32 level.
         const std::uint64_t pte_address = table + static_cast<std::uint64_t>(vpn) * 4U;
         if (pte_address > machine_.memory_size() || machine_.memory_size() - pte_address < 4U)
-            fault(access, "page-table access is outside RAM");
+            fault(access, "page-table access is outside RAM", deferred_fault);
         std::uint32_t pte{};
-        const auto bytes = machine_.memory(static_cast<std::size_t>(pte_address), 4);
-        std::memcpy(&pte, bytes.data(), 4);
+        if (read_pte) {
+            pte = read_pte(pte_address);
+        } else {
+            const auto bytes = machine_.memory(static_cast<std::size_t>(pte_address), 4);
+            for (unsigned i = 0; i < 4; ++i)
+                pte |= std::to_integer<std::uint32_t>(bytes[i]) << (8U * i);
+        }
         const std::uint8_t flags = static_cast<std::uint8_t>(pte & 0xFFU);  // V/R/W/X/U/G/A/D.
-        if ((flags & 1U) == 0) fault(access, "invalid page-table entry");
+        if ((flags & 1U) == 0 || (flags & 6U) == 4U) fault(access, "invalid page-table entry", deferred_fault);
         if ((flags & 0x0EU) != 0) {
-            if (!permitted(flags, access)) fault(access, "page permission denied");
+            if (!permitted(flags, access)) fault(access, "page permission denied", deferred_fault);
+            if (level == 1 && (pte & 0x000ffc00U) != 0)
+                fault(access, "misaligned SV32 superpage", deferred_fault);
             const std::uint64_t ppn = level == 1 ? (pte >> 20U) : (pte >> 10U);
             tlb_.insert(address, ppn, static_cast<std::uint8_t>(level), flags, asid);
             const unsigned bits = level == 1 ? 22U : 12U;
@@ -103,7 +120,7 @@ std::uint64_t Mmu::translate(const std::uint32_t address, const AccessType acces
         }
         table = static_cast<std::uint64_t>(pte >> 10U) << 12U;
     }
-    fault(access, "SV32 walk reached level zero without a leaf");
+    fault(access, "SV32 walk reached level zero without a leaf", deferred_fault);
 }
 
 // A disabled MMU/TLB makes the privileged fence a required no-op.

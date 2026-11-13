@@ -66,7 +66,11 @@ std::uint32_t Hart::read_csr(const Csr csr) const {
 
 void Hart::write_csr(const Csr csr, const std::uint32_t value) {
     if (csr == Csr::satp) {
-        satp_ = mmu_enabled_ ? value : 0U;  // -mmu off hardwires SATP to zero.
+        const auto next = mmu_enabled_ ? value : 0U;
+        if (satp_ != next) {
+            satp_ = next;
+            ++satp_generation_;
+        }
         return;
     }
     park(HartStatus::illegal_instruction);  // Writes to mhartid and counter CSRs are illegal.

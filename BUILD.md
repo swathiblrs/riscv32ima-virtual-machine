@@ -28,6 +28,9 @@ c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   src/machine/machine.cpp \
   src/machine/mmu.cpp \
   src/pipeline/fetch.cpp \
+  src/pipeline/decode.cpp \
+  src/pipeline/execute.cpp \
+  src/pipeline/memory.cpp \
   src/pipeline/pipeline.cpp \
   src/main.cpp \
   -o isa

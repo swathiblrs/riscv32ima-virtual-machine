@@ -8,6 +8,12 @@
 
 The project uses only the C++ standard library.
 
+Checkpoint 6 adds the memory stage, load/store and atomic transactions,
+per-level cache write policies, directory coherence, and stalls for memory
+latency. See `README.6.md` and `RUBRIC.6.md` for the submission instructions
+and rubric defense. The CLI loads ELF files. The stage tests exercise memory
+operations with a writeback probe.
+
 ## Submission contents
 
 Submitted the complete project source as a ZIP file. Include the files and folders
@@ -99,12 +105,20 @@ ctest --test-dir build --output-on-failure
 Expected result:
 
 ```text
-100% tests passed, 0 tests failed out of 6
+100% tests passed, 0 tests failed out of 9
 ```
 
 The test suite covers configuration and precedence, ELF validation and loading,
 machine memory, registers, CSRs, sign extension, the MMU, caches, atomic
 operations, instruction fetch, branch prediction, and pipeline synchronization.
+Decoder tests additionally cover all six instruction formats, operands, ALU
+selection, system/atomic encodings, extension controls, and illegal instructions.
+
+If CMake is unavailable, build and run the full suite with:
+
+```sh
+sh tests/run_tests.sh
+```
 
 ## Run
 
@@ -148,6 +162,9 @@ c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   src/machine/machine.cpp \
   src/machine/mmu.cpp \
   src/pipeline/fetch.cpp \
+  src/pipeline/decode.cpp \
+  src/pipeline/execute.cpp \
+  src/pipeline/memory.cpp \
   src/pipeline/pipeline.cpp \
   src/main.cpp \
   -o isa

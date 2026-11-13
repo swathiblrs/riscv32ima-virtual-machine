@@ -31,6 +31,9 @@ add_library(isa_machine
     src/machine/machine.cpp
     src/machine/mmu.cpp
     src/pipeline/fetch.cpp
+    src/pipeline/decode.cpp
+    src/pipeline/execute.cpp
+    src/pipeline/memory.cpp
     src/pipeline/pipeline.cpp
 )
 
@@ -38,12 +41,22 @@ target_include_directories(isa_machine PUBLIC include)
 
 # Threading support for the five pipeline-stage threads.
 find_package(Threads REQUIRED)
+target_link_libraries(isa_machine PUBLIC Threads::Threads)
 
 target_link_libraries(isa PRIVATE isa_machine Threads::Threads)
 
 include(CTest)
 
 if (BUILD_TESTING)
+    add_executable(memory_tests tests/memory_tests.cpp)
+    target_link_libraries(memory_tests PRIVATE isa_machine)
+    add_test(NAME memory_tests COMMAND memory_tests)
+    add_executable(execute_tests tests/execute_tests.cpp)
+    target_link_libraries(execute_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME execute_tests COMMAND execute_tests)
+    add_executable(decode_tests tests/decode_tests.cpp)
+    target_link_libraries(decode_tests PRIVATE isa_machine Threads::Threads)
+    add_test(NAME decode_tests COMMAND decode_tests)
     add_executable(machine_tests tests/machine_tests.cpp)
     target_link_libraries(machine_tests PRIVATE isa_machine)
     add_test(NAME machine_tests COMMAND machine_tests)
@@ -67,4 +80,13 @@ if (BUILD_TESTING)
     add_executable(elf_tests tests/elf_tests.cpp)
     target_link_libraries(elf_tests PRIVATE isa_machine Threads::Threads)
     add_test(NAME elf_tests COMMAND elf_tests)
+
+    # These tests use assert, including expressions that exercise the API.
+    # Keep checks active in Release/RelWithDebInfo as well as Debug builds.
+    foreach(test_target IN ITEMS memory_tests execute_tests decode_tests machine_tests config_tests
+            pipeline_tests mmu_tests cache_tests elf_tests)
+        target_compile_options(${test_target} PRIVATE
+            $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-UNDEBUG>
+            $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>)
+    endforeach()
 endif()

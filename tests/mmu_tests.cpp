@@ -25,6 +25,18 @@ int main() {
     translated.sfence_vma(std::nullopt, 0);  // ASID-only form.
     translated.sfence_vma();  // Global form.
 
+    // Change the root with the same ASID. The old cached translation must go.
+    assert(translated.translate(0x234, isa::AccessType::load) == 0x234);
+    const std::uint32_t invalid_pte = 0;
+    std::memcpy(machine.memory(0x2000, 4).data(), &invalid_pte, 4);
+    hart.write_csr(isa::Csr::satp, 0x80000002U);
+    bool switched_fault = false;
+    try { static_cast<void>(translated.translate(0x234, isa::AccessType::load)); }
+    catch (const std::runtime_error&) { switched_fault = true; }
+    assert(switched_fault && hart.status() == isa::HartStatus::load_page_fault);
+    hart.restart(0);
+    hart.write_csr(isa::Csr::satp, 0x80000001U);
+
     leaf = 0;
     std::memcpy(machine.memory(0x1000, 4).data(), &leaf, 4);
     bool faulted = false;

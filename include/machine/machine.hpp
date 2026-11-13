@@ -63,6 +63,7 @@ public:
     [[nodiscard]] std::uint32_t read_csr(Csr csr) const;
     // Write a writable CSR or park the HART for an illegal read-only write.
     void write_csr(Csr csr, std::uint32_t value);
+    [[nodiscard]] std::uint64_t address_space_generation() const noexcept { return satp_generation_; }
 
     // Counter setters support deterministic initialization and tests.
     void set_cycle(std::uint64_t value) noexcept;
@@ -84,6 +85,7 @@ private:
     std::uint32_t pc_{};
     std::uint32_t hart_id_{};
     std::uint32_t satp_{};
+    std::uint64_t satp_generation_{};
     std::uint64_t cycle_{};
     std::uint64_t time_{};
     std::uint64_t instret_{};

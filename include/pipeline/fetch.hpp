@@ -6,6 +6,7 @@
 #include "pipeline/pipeline.hpp"
 
 #include <cstddef>
+#include <optional>
 
 namespace isa {
 
@@ -13,7 +14,8 @@ class FetchStage final : public PipelineStage {
 public:
     // Bind one HART to the shared memory seam and its fetch/decode latch.
     FetchStage(MemorySystem& memory, std::size_t hart_index,
-               PipelineRegister<PipelineInstruction>& output);
+               PipelineRegister<PipelineInstruction>& output,
+               PipelineControl* control = nullptr);
 
     // Read and prepare one instruction while all current latches are stable.
     void rising_edge() override;
@@ -26,6 +28,10 @@ private:
     std::size_t hart_index_{};
     Hart& hart_;
     PipelineRegister<PipelineInstruction>& output_;
+    PipelineControl* control_{};
+    std::uint32_t next_pc_{};
+    bool fetched_{};
+    std::optional<HartStatus> pending_fault_{};
 };
 
 }  // namespace isa

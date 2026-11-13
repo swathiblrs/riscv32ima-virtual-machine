@@ -2,12 +2,30 @@
 // Defines the five-stage instruction latch and deterministic two-phase clock.
 #pragma once
 #include "machine/machine.hpp"
+#include "pipeline/control.hpp"
 #include <array>
-#include <barrier>
 #include <cstddef>
 #include <cstdint>
 
 namespace isa {
+// The assignment's ALU repertoire; comparisons are SUB plus NZCV tests.
+enum class AluOp : std::uint8_t {
+    Add, Sub, Mul, Div, DivU, Rem, RemU, LeftShift, RightShiftA,
+    RightShiftL, Or, Xor, And
+};
+
+// Instruction categories retain information needed after operands are decoded.
+enum class InstructionKind : std::uint8_t {
+    alu, load, store, branch, jal, jalr, csr, ecall, sfence, fence, atomic
+};
+enum class InstructionFormat : std::uint8_t { R, I, S, B, U, J };
+enum class Comparison : std::uint8_t { none, signed_less, unsigned_less };
+
+// Subtraction carry means no borrow. These flags travel with the instruction.
+struct Nzcv {
+    bool negative{}, zero{}, carry{}, overflow{};
+};
+
 struct PipelineInstruction {
     std::uint32_t inst{0x00000013U};
     std::uint32_t left{};
@@ -17,6 +35,20 @@ struct PipelineInstruction {
     std::uint8_t rd{};
     std::uint8_t memop{};
     std::uint8_t aluop{};
+    std::uint32_t pc{};  // Address of this instruction, never the speculative PC.
+    std::uint32_t immediate{};
+    std::uint8_t rs1{}, rs2{}, funct3{}, funct7{};
+    std::uint16_t csr{};
+    InstructionKind kind{InstructionKind::alu};
+    InstructionFormat format{InstructionFormat::I};
+    bool uses_rs1{}, uses_rs2{}, writes_rd{}, illegal{};
+    bool valid{};  // False distinguishes a pipeline bubble from an actual NOP.
+    Nzcv flags{};
+    Comparison comparison{Comparison::none};
+    bool predicted_taken{};
+    std::uint32_t predicted_pc{};
+    bool fetch_fault{}; // Speculative faults travel to EX so older branches can squash them.
+    HartStatus fault_status{HartStatus::access_fault};
 };
 
 template <typename Value>

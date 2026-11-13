@@ -112,4 +112,59 @@ int main() {
     faulting_fetch.falling_edge();
     assert(fault_latch.current().inst == 0x00000013U);
     assert(virtual_machine.hart(0).status() == isa::HartStatus::instruction_page_fault);
+
+    // Collision replacement must occur at the indexed row even with spare rows.
+    isa::BranchPredictor mapped(4, 2);
+    assert(mapped.predict(0x100));
+    mapped.update(0x100, false); // 10 -> 00, rather than saturating to 01.
+    assert(mapped.history(0x100) == 0);
+    assert(mapped.predict(0x110)); // Same index: reinitialize to default 10.
+    assert(!mapped.history(0x100));
+    assert(mapped.history(0x110) == 2);
+    mapped.update(0x100, true); // Resolution after eviction reinstalls 10 -> 01.
+    assert(mapped.history(0x100) == 1 && !mapped.history(0x110));
+
+    // Consecutive aligned PCs must use distinct rows; modulo supports any size.
+    isa::BranchPredictor odd_rows(3, 3);
+    for (const auto pc : {0U, 4U, 8U}) assert(odd_rows.predict(pc));
+    for (const auto pc : {0U, 4U, 8U}) assert(odd_rows.history(pc) == 3);
+    assert(odd_rows.predict(12));
+    assert(!odd_rows.history(0) && odd_rows.history(4) == 3 && odd_rows.history(8) == 3);
+    for (std::uint8_t state = 0; state < 4; ++state) {
+        for (const bool taken : {false, true}) {
+            isa::BranchPredictor history(1, state);
+            assert(history.predict(0) == (state >= 2));
+            history.update(0, taken);
+            assert(history.history(0) == ((static_cast<unsigned>(state) << 1U) |
+                static_cast<unsigned>(taken)) % 4U);
+        }
+    }
+    disabled.update(0x100, true); // Neither lookup nor resolution divides by zero.
+    assert(!disabled.history(0x100));
+
+    // Recognize BRANCH, JAL, and JALR in fetch while retaining the PC+4 placeholder.
+    // These target offsets would redirect fetch if execution were happening here.
+    isa::Machine control_machine(32, 1, false, 4, 3);
+    isa::MemorySystem control_memory(control_machine, config);
+    const std::array<std::uint32_t, 4> control_words{
+        0x00000863U, 0x0100006fU, 0x01008067U, 0x00000013U};
+    auto control_bytes = control_machine.memory(0, 16);
+    for (std::size_t index = 0; index < control_words.size(); ++index) {
+        for (unsigned byte = 0; byte < 4; ++byte) {
+            control_bytes[index * 4 + byte] =
+                static_cast<std::byte>((control_words[index] >> (byte * 8U)) & 0xffU);
+        }
+    }
+    isa::PipelineRegister<isa::PipelineInstruction> control_latch;
+    isa::FetchStage control_fetch(control_memory, 0, control_latch);
+    for (std::uint32_t index = 0; index < 4; ++index) {
+        control_fetch.rising_edge(); control_fetch.falling_edge();
+        assert(control_latch.current().valid);
+        assert(control_latch.current().inst == control_words[index]);
+        assert(control_latch.current().pc == index * 4U);
+        assert(control_machine.hart(0).program_counter() == (index + 1U) * 4U);
+        const auto recorded = control_machine.hart(0).branch_predictor().history(index * 4U);
+        assert(index < 3 ? recorded == 3 : !recorded);
+    }
+    assert(control_machine.hart(0).read_csr(isa::Csr::instret) == 4);
 }
