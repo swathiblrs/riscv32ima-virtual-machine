@@ -11,5 +11,7 @@ struct PipelineControl {
     bool execute_stall{}, execute_fault{}, redirect{};
     std::uint32_t redirect_pc{};
     bool memory_stall{}, memory_fault{};
+    bool serialize{};
+    bool precise_faults{};
 };
 } // namespace isa

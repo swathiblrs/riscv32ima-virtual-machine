@@ -31,6 +31,8 @@ c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
   src/pipeline/decode.cpp \
   src/pipeline/execute.cpp \
   src/pipeline/memory.cpp \
+  src/pipeline/writeback.cpp \
+  src/runtime/runtime.cpp \
   src/pipeline/pipeline.cpp \
   src/main.cpp \
   -o isa

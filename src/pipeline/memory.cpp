@@ -90,7 +90,8 @@ void MemoryStage::rising_edge() {
             } catch (const std::runtime_error&) {
                 fault_ = timing.fault;
             }
-        } else {
+        } else if (!(control_.precise_faults && pending_.valid &&
+                     (pending_.illegal || pending_.fetch_fault))) {
             pending_ = {};
         }
         // Issue the memory transaction once. Only its result publication waits.
@@ -101,12 +102,17 @@ void MemoryStage::rising_edge() {
         control_.memory_stall = remaining_ != 0;
     }
     control_.memory_fault = fault_.has_value();
-    output_.write_next(control_.memory_stall || fault_ ? PipelineInstruction{} : pending_);
+    if (fault_ && control_.precise_faults) {
+        pending_.fetch_fault = true;
+        pending_.fault_status = *fault_;
+    }
+    output_.write_next(control_.memory_stall || (fault_ && !control_.precise_faults)
+        ? PipelineInstruction{} : pending_);
 }
 
 void MemoryStage::falling_edge() {
     output_.latch();
-    if (fault_) memory_.hart(hart_).park(*fault_);
+    if (fault_ && !control_.precise_faults) memory_.hart(hart_).park(*fault_);
 }
 
 } // namespace isa

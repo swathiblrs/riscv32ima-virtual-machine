@@ -34,6 +34,8 @@ add_library(isa_machine
     src/pipeline/decode.cpp
     src/pipeline/execute.cpp
     src/pipeline/memory.cpp
+    src/pipeline/writeback.cpp
+    src/runtime/runtime.cpp
     src/pipeline/pipeline.cpp
 )
 
@@ -48,6 +50,9 @@ target_link_libraries(isa PRIVATE isa_machine Threads::Threads)
 include(CTest)
 
 if (BUILD_TESTING)
+    add_executable(writeback_tests tests/writeback_tests.cpp)
+    target_link_libraries(writeback_tests PRIVATE isa_machine)
+    add_test(NAME writeback_tests COMMAND writeback_tests)
     add_executable(memory_tests tests/memory_tests.cpp)
     target_link_libraries(memory_tests PRIVATE isa_machine)
     add_test(NAME memory_tests COMMAND memory_tests)
@@ -83,7 +88,7 @@ if (BUILD_TESTING)
 
     # These tests use assert, including expressions that exercise the API.
     # Keep checks active in Release/RelWithDebInfo as well as Debug builds.
-    foreach(test_target IN ITEMS memory_tests execute_tests decode_tests machine_tests config_tests
+    foreach(test_target IN ITEMS writeback_tests memory_tests execute_tests decode_tests machine_tests config_tests
             pipeline_tests mmu_tests cache_tests elf_tests)
         target_compile_options(${test_target} PRIVATE
             $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-UNDEBUG>

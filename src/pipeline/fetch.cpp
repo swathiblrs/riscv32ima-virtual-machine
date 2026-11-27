@@ -119,7 +119,7 @@ void FetchStage::falling_edge() {
         if (control_->execute_fault || control_->decode_fault) {
             output_.write_next({}); output_.latch(); return;
         }
-        if (control_->decode_stall) return;
+        if (control_->decode_stall || control_->serialize) return;
     }
     output_.latch();
     if (fetched_) {

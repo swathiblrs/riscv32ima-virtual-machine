@@ -172,6 +172,27 @@ MemorySystem::MemorySystem(Machine& machine, const Config& config)
     }
 }
 
+void MemorySystem::sfence_vma(std::size_t hart, std::optional<std::uint32_t> address,
+                              std::optional<std::uint16_t> asid) {
+    std::lock_guard lock(mutex_);
+    mmus_.at(hart).sfence_vma(address, asid);
+}
+
+void MemorySystem::park_hart(std::size_t hart) {
+    std::lock_guard lock(mutex_);
+    for (std::size_t level = 0; level < std::min<std::size_t>(2, config_.cache_levels); ++level) {
+        const auto width = std::uint64_t{1} << config_.caches[level].block_exponent;
+        for (std::uint64_t address = 0; address < machine_.memory_size(); address += width) {
+            auto& target = cache(hart, level);
+            for (const auto& byte : target.take_dirty(address))
+                write_level(hart, level + 1, byte.address, byte.value, nullptr);
+            target.invalidate(address);
+            remove_sharer(hart, level, address);
+        }
+    }
+    reservations_.at(hart).reset();
+}
+
 Hart& MemorySystem::hart(const std::size_t index) { return machine_.hart(index); }
 const Hart& MemorySystem::hart(const std::size_t index) const { return machine_.hart(index); }
 

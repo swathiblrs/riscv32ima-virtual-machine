@@ -155,9 +155,10 @@ void DecodeStage::rising_edge() {
             (executing_->current().kind == InstructionKind::load ||
              executing_->current().kind == InstructionKind::atomic);
         control_->decode_stall = pending_load && depends_on(decoded, executing_->current());
-        control_->decode_fault = illegal_pending_;
+        control_->decode_fault = illegal_pending_ && !control_->precise_faults;
     }
-    output_.write_next(decoded.illegal ? PipelineInstruction{} : decoded);
+    output_.write_next(decoded.illegal && !(control_ && control_->precise_faults)
+        ? PipelineInstruction{} : decoded);
 }
 
 // Barrier ordering ensures no stage observes a partly decoded instruction.
@@ -177,11 +178,11 @@ void DecodeStage::falling_edge() {
         if (control_->execute_stall) {
             output_.write_next(held_); output_.latch(); return;
         }
-        if (control_->decode_stall) {
+        if (control_->decode_stall || control_->serialize) {
             output_.write_next({}); output_.latch(); return;
         }
     }
     output_.latch();
-    if (illegal_pending_) hart_.park(HartStatus::illegal_instruction);
+    if (illegal_pending_ && !(control_ && control_->precise_faults)) hart_.park(HartStatus::illegal_instruction);
 }
 } // namespace isa

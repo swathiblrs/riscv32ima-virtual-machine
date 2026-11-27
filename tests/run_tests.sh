@@ -4,7 +4,7 @@
 set -eu
 mkdir -p build/tests
 compiler=${CXX:-c++}
-for source in src/config/*.cpp src/elf/*.cpp src/machine/*.cpp src/pipeline/*.cpp; do
+for source in src/config/*.cpp src/elf/*.cpp src/machine/*.cpp src/pipeline/*.cpp src/runtime/*.cpp; do
     object="build/tests/$(basename "$source" .cpp).o"
     "$compiler" -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
         -Werror -pthread -Iinclude -c "$source" -o "$object"

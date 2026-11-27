@@ -85,6 +85,10 @@ public:
     [[nodiscard]] std::uint32_t atomic(std::size_t hart, std::uint32_t address,
                                       const std::function<std::uint32_t(std::uint32_t)>& operation,
                                       MemoryTiming* timing = nullptr);
+    void sfence_vma(std::size_t hart, std::optional<std::uint32_t> address,
+                    std::optional<std::uint16_t> asid);
+    // Write dirty private data down before invalidating a dormant hart's caches.
+    void park_hart(std::size_t hart);
     // Select the architectural HART paired with this memory-system slot.
     [[nodiscard]] Hart& hart(std::size_t index);
     [[nodiscard]] const Hart& hart(std::size_t index) const;

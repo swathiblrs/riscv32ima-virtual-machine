@@ -177,7 +177,19 @@ ExecuteStage::ExecuteStage(Hart& hart, const PipelineRegister<PipelineInstructio
 // Only current latches are read. EX's signals are consumed by F/D after the
 // compute barrier; they do not modify any other stage's latch during rising.
 void ExecuteStage::rising_edge() {
+    const auto system = [](const PipelineInstruction& p) {
+        return p.valid && (p.kind == InstructionKind::ecall || p.kind == InstructionKind::csr ||
+                           p.kind == InstructionKind::sfence || p.kind == InstructionKind::fence);
+    };
+    control_.serialize = system(input_.current()) || system(output_.current()) ||
+                         system(writeback_.current());
     pending_ = execute_instruction(input_.current(), output_.current(), writeback_.current());
+    if (control_.precise_faults && (pending_.illegal || pending_.fault)) {
+        pending_.instruction = input_.current();
+        pending_.instruction.fetch_fault = pending_.fault.has_value();
+        pending_.instruction.illegal = pending_.illegal;
+        if (pending_.fault) pending_.instruction.fault_status = *pending_.fault;
+    }
     control_.execute_stall = pending_.stalled;
     control_.execute_fault = pending_.illegal || pending_.fault.has_value();
     control_.redirect = pending_.branch.valid && pending_.branch.mispredicted;
@@ -193,6 +205,7 @@ void ExecuteStage::falling_edge() {
     if (control_.memory_stall) return;
     output_.latch();
     if (pending_.branch.valid) hart_.branch_predictor().update(pending_.instruction.pc, pending_.branch.taken);
+    if (control_.precise_faults) return;
     if (pending_.fault) hart_.park(*pending_.fault);
     else if (pending_.illegal) hart_.park(HartStatus::illegal_instruction);
 }

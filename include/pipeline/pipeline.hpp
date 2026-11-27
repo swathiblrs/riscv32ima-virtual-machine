@@ -6,6 +6,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <vector>
 
 namespace isa {
 // The assignment's ALU repertoire; comparisons are SUB plus NZCV tests.
@@ -79,10 +81,15 @@ public:
     // Validate exactly five stages and optionally configure real-time pacing.
     explicit PipelineClock(std::array<PipelineStage*, 5> stages,
                            std::uint64_t frequency_hz = 0);
+    PipelineClock(std::vector<PipelineStage*> stages, std::uint64_t frequency_hz,
+                  std::function<void()> after_rising, std::function<void()> after_falling);
+    void run_until(const std::function<bool()>& finished);
     // Run every stage in its own thread for a fixed number of cycles.
     void run(std::size_t cycles);
 private:
-    std::array<PipelineStage*, 5> stages_;
+    void run_clock(std::size_t cycles, const std::function<bool()>& finished);
+    std::vector<PipelineStage*> stages_;
+    std::function<void()> after_rising_, after_falling_;
     std::uint64_t frequency_hz_{};
 };
 

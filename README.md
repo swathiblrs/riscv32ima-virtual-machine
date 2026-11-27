@@ -1,102 +1,71 @@
-# RV32IMA Virtual Machine
+# Build Instructions
 
-## Requirements
+Student: Swathi Bangalore Satish  
+NetID: sbangal1
+
+**Requirements**
 
 - CMake 3.20 or newer
 - A C++23 compiler
 - POSIX thread support
 
-The project uses only the C++ standard library.
+The project uses the C++ standard library and POSIX platform interfaces.
+It has no third-party runtime dependencies.
 
-Checkpoint 6 adds the memory stage, load/store and atomic transactions,
-per-level cache write policies, directory coherence, and stalls for memory
-latency. See `README.6.md` and `RUBRIC.6.md` for the submission instructions
-and rubric defense. The CLI loads ELF files. The stage tests exercise memory
-operations with a writeback probe.
+**Build with CMake**
 
-## Submission contents
+1. Extract `riscv32ima-virtual-machine-final.zip` and open a terminal in the extracted directory
+   containing `CMakeLists.txt`.
+2. Build the program and tests:
 
-Submitted the complete project source as a ZIP file. Include the files and folders
-shown below, but exclude generated files such as `build/`, `test-build/`,
-`isa`, object files, and `.DS_Store`.
+   ```sh
+   cmake -S . -B build -DBUILD_TESTING=ON
+   cmake --build build
+   ```
 
-## Open the submitted project
+The executable is created at `build/isa`.
 
-Extract the submitted ZIP file. Open a terminal in the extracted project root,
-which is the directory containing `CMakeLists.txt`.
+**Build without CMake**
 
-Confirm that the expected files are present:
+1. From the extracted project root, run:
 
-```sh
-ls
-```
+   ```sh
+   sh tests/run_tests.sh
+   ```
 
-## Viewing the rubric
+This builds `build/isa` and runs all ten test suites. Test executables are
+created in `build/tests/`. Use `CXX=g++ sh tests/run_tests.sh` to select another
+C++23 compiler. Assertions remain active in optimized test builds.
 
-The `RUBRIC.*.md` files use Markdown tables. In Visual Studio Code, open one and
-press **Command+Shift+V** on macOS (**Ctrl+Shift+V** on Windows or Linux) to see
-the rendered tables. To open the source and preview side by side, press
-**Command+K**, then **V** on macOS (**Ctrl+K**, then **V** on Windows or Linux).
+# Run Instructions
 
-## Project structure
+1. Load a valid 32-bit, little-endian RISC-V executable:
 
-```text
-Computer Organisation Project/
-├── BUILD.md
-├── CMakeLists.txt
-├── README.md
-├── README.3.md
-├── RUBRIC.1.md
-├── RUBRIC.2.md
-├── RUBRIC.3.md
-├── docs/                         reserved for project documentation
-├── include/
-│   ├── config/
-│   │   └── config.hpp
-│   ├── elf/
-│   │   └── elf_loader.hpp
-│   ├── machine/
-│   │   ├── branch_predictor.hpp
-│   │   ├── cache.hpp
-│   │   ├── machine.hpp
-│   │   └── mmu.hpp
-│   └── pipeline/
-│       ├── fetch.hpp
-│       └── pipeline.hpp
-├── src/
-│   ├── config/
-│   │   └── config.cpp
-│   ├── elf/
-│   │   └── elf_loader.cpp
-│   ├── machine/
-│   │   ├── branch_predictor.cpp
-│   │   ├── cache.cpp
-│   │   ├── machine.cpp
-│   │   └── mmu.cpp
-│   ├── pipeline/
-│   │   ├── fetch.cpp
-│   │   └── pipeline.cpp
-│   └── main.cpp
-└── tests/
-    ├── cache_tests.cpp
-    ├── config_tests.cpp
-    ├── elf_tests.cpp
-    ├── fixtures/                 reserved for test inputs
-    ├── integration/              reserved for integration tests
-    ├── machine_tests.cpp
-    ├── mmu_tests.cpp
-    ├── pipeline_tests.cpp
-    └── unit/                     reserved unit-test organization
-```
+   ```sh
+   ./build/isa -i program.elf
+   ```
 
-## Build
+   Replace `program.elf` with the input ELF path. The program runs through
+   the pipeline and prints the characters produced by its putchar calls.
 
-```sh
-cmake -S . -B build
-cmake --build build
-```
+2. Run with custom settings:
 
-## Test
+   ```sh
+   ./build/isa -i program.elf -harts 2 -mem 512K -mmu off
+   ```
+
+The CLI executes the ELF through the pipeline. Guest putchar output goes
+to standard output. Use `-o output.txt` to redirect it to a file. The
+guest exit call sets the host process exit status. All-stopped termination
+returns 0, and termination with faulted harts returns 1. Set `-hz 1M` for a
+higher clock frequency when testing.
+
+The ELF startup code sets up the stack and any page tables. All configured
+harts begin at the ELF entry point and can park themselves with stop_hart.
+
+**Test**
+
+With the CMake build, run:
 
 ```sh
 ctest --test-dir build --output-on-failure
@@ -105,73 +74,76 @@ ctest --test-dir build --output-on-failure
 Expected result:
 
 ```text
-100% tests passed, 0 tests failed out of 9
+100% tests passed, 0 tests failed out of 10
 ```
 
-The test suite covers configuration and precedence, ELF validation and loading,
-machine memory, registers, CSRs, sign extension, the MMU, caches, atomic
-operations, instruction fetch, branch prediction, and pipeline synchronization.
-Decoder tests additionally cover all six instruction formats, operands, ALU
-selection, system/atomic encodings, extension controls, and illegal instructions.
+Verified on Debian 13.7 (aarch64), GCC 14.2.0, and CMake 3.31.6.
+All ten suites pass in default and Release builds and with the shell build.
 
-If CMake is unavailable, build and run the full suite with:
+Run the writeback test directly with:
 
 ```sh
-sh tests/run_tests.sh
+./build/writeback_tests
 ```
 
-## Run
+For the shell build, use `./build/tests/writeback_tests`. A successful direct test
+returns exit code 0 without output; a failed assertion returns nonzero.
 
-Run with a 32-bit, little-endian RISC-V executable:
+Tests cover register commits, system-call returns, all hart-status codes,
+restart at a translated entry PC, older-instruction preservation on faults,
+and ordered input/output from multiple harts.
+
+To run the CLI integration checks with Python 3:
 
 ```sh
-./build/isa -i program.elf
+python3 tests/cli_tests.py build/isa
 ```
 
-Expected output:
+These checks generate temporary RV32 ELF files and verify output, exit
+status, output-file redirection, multi-hart boot, input, EOF, and an open input pipe with no character available.
+
+Run the official course ELF programs with Python 3:
+
+```sh
+python3 tests/course_elf_tests.py build/isa tests/course_elf
+```
+
+Expected result:
 
 ```text
-RV32IMA machine: 4 HART(s), 1048576 bytes RAM, loaded N segment(s), entry 0xADDRESS, input program.elf
+40/40 official ELF configurations passed
 ```
 
-`N` is the number of `PT_LOAD` segments and `ADDRESS` is the ELF entry point.
+This includes the 38 configurations listed by the TA and the supplied
+pipeline_multihart test with two and three harts. Its code waits for hart 1,
+so it requires at least two harts. The helper checks exact output bytes,
+including newlines, and the process exit code.
 
-Run with custom settings:
+For a single official test:
 
 ```sh
-./build/isa -i program.elf -harts 2 -mem 512K -mmu off
+./build/isa -i tests/course_elf/smoke.elf -harts 1 -hz 1M
+echo $?
 ```
 
-Expected output:
+Expected output is A, followed by an exit status of 7. The smoke program
+prints no newline.
 
-```text
-RV32IMA machine: 2 HART(s), 524288 bytes RAM, loaded N segment(s), entry 0xADDRESS, input program.elf
-```
-
-## Build without CMake
-
-If CMake is unavailable, compile directly from the repository root:
+To check a Release build:
 
 ```sh
-c++ -std=c++23 -Wall -Wextra -Wpedantic -Wconversion -Wshadow \
-  -Werror -pthread -Iinclude \
-  src/config/config.cpp \
-  src/elf/elf_loader.cpp \
-  src/machine/branch_predictor.cpp \
-  src/machine/cache.cpp \
-  src/machine/machine.cpp \
-  src/machine/mmu.cpp \
-  src/pipeline/fetch.cpp \
-  src/pipeline/decode.cpp \
-  src/pipeline/execute.cpp \
-  src/pipeline/memory.cpp \
-  src/pipeline/pipeline.cpp \
-  src/main.cpp \
-  -o isa
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+python3 tests/course_elf_tests.py build-release/isa tests/course_elf
 ```
 
-Run the directly compiled executable with:
+The official ELF checks passed on macOS and Debian 13.7 (aarch64). They
+passed on Debian in default and Release CMake builds and with the shell
+build.
 
-```sh
-./isa -i program.elf
-```
+**Submission Contents**
+
+Submit `riscv32ima-virtual-machine-final.zip`. It contains the full project
+source, CMake build files, tests, course ELF inputs, and build/run instructions
+in this README. Earlier checkpoint documents describe their own submissions.
